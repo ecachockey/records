@@ -428,7 +428,7 @@
 },
 {
 "p": "W",
-"pid": 7978,
+"pid": 8195,
 "player": "Kahlen Lamarche",
 "sid": 8,
 "school": "Quinnipiac",
@@ -436,15 +436,15 @@
 "kind": "league",
 "now": 78,
 "need": 3,
-"rank": 23,
-"target_rank": 22,
+"rank": 24,
+"target_rank": 23,
 "passes": "Jillian Saulnier",
 "passes_school": "Cornell",
-"text": "2 behind Jillian Saulnier (Cornell) for No. 22 on the ECAC's career goals list; needs 3 to pass"
+"text": "2 behind Jillian Saulnier (Cornell) for No. 23 on the ECAC's career goals list; needs 3 to pass"
 },
 {
 "p": "W",
-"pid": 7226,
+"pid": 7230,
 "player": "Annelies Bergmann",
 "sid": 4,
 "school": "Cornell",
@@ -460,7 +460,7 @@
 },
 {
 "p": "W",
-"pid": 8646,
+"pid": 8870,
 "player": "Maddie Leaney",
 "sid": 11,
 "school": "Union",
@@ -473,7 +473,7 @@
 },
 {
 "p": "W",
-"pid": 7226,
+"pid": 7230,
 "player": "Annelies Bergmann",
 "sid": 4,
 "school": "Cornell",
@@ -486,7 +486,7 @@
 },
 {
 "p": "W",
-"pid": 8645,
+"pid": 8869,
 "player": "Karianne Engelbert",
 "sid": 11,
 "school": "Union",
@@ -499,7 +499,7 @@
 },
 {
 "p": "W",
-"pid": 7226,
+"pid": 7230,
 "player": "Annelies Bergmann",
 "sid": 4,
 "school": "Cornell",
@@ -512,7 +512,7 @@
 },
 {
 "p": "W",
-"pid": 7796,
+"pid": 7957,
 "player": "Mackenzie Alexander",
 "sid": 7,
 "school": "Princeton",
@@ -576,7 +576,7 @@
 },
 {
 "p": "W",
-"pid": 6828,
+"pid": 6832,
 "player": "Kalia Pharand",
 "sid": 2,
 "school": "Clarkson",
@@ -592,7 +592,7 @@
 },
 {
 "p": "W",
-"pid": 7013,
+"pid": 7017,
 "player": "Emma Pais",
 "sid": 3,
 "school": "Colgate",
@@ -624,7 +624,7 @@
 },
 {
 "p": "W",
-"pid": 8645,
+"pid": 8869,
 "player": "Karianne Engelbert",
 "sid": 11,
 "school": "Union",
@@ -640,7 +640,7 @@
 },
 {
 "p": "W",
-"pid": 8654,
+"pid": 8878,
 "player": "Emma Rheaume",
 "sid": 11,
 "school": "Union",
@@ -656,7 +656,7 @@
 },
 {
 "p": "W",
-"pid": 8224,
+"pid": 8441,
 "player": "Sadie Bellissimo",
 "sid": 9,
 "school": "RPI",
@@ -688,7 +688,7 @@
 },
 {
 "p": "W",
-"pid": 8646,
+"pid": 8870,
 "player": "Maddie Leaney",
 "sid": 11,
 "school": "Union",
@@ -704,7 +704,7 @@
 },
 {
 "p": "W",
-"pid": 7814,
+"pid": 7975,
 "player": "Uma Corniea",
 "sid": 7,
 "school": "Princeton",
@@ -720,7 +720,7 @@
 },
 {
 "p": "W",
-"pid": 8973,
+"pid": 9197,
 "player": "Anna Phillips",
 "sid": 12,
 "school": "Yale",
@@ -736,7 +736,7 @@
 },
 {
 "p": "W",
-"pid": 7998,
+"pid": 8215,
 "player": "Natalia Dilbone",
 "sid": 8,
 "school": "Quinnipiac",
@@ -768,7 +768,7 @@
 },
 {
 "p": "W",
-"pid": 7978,
+"pid": 8195,
 "player": "Kahlen Lamarche",
 "sid": 8,
 "school": "Quinnipiac",
@@ -800,7 +800,7 @@
 },
 {
 "p": "W",
-"pid": 8645,
+"pid": 8869,
 "player": "Karianne Engelbert",
 "sid": 11,
 "school": "Union",
@@ -816,7 +816,7 @@
 },
 {
 "p": "W",
-"pid": 8646,
+"pid": 8870,
 "player": "Maddie Leaney",
 "sid": 11,
 "school": "Union",
@@ -845,7 +845,7 @@
 },
 {
 "p": "W",
-"pid": 7009,
+"pid": 7013,
 "player": "Alexia Aubin",
 "sid": 3,
 "school": "Colgate",
@@ -858,7 +858,7 @@
 },
 {
 "p": "W",
-"pid": 7210,
+"pid": 7214,
 "player": "Piper Grober",
 "sid": 4,
 "school": "Cornell",
@@ -871,7 +871,7 @@
 },
 {
 "p": "W",
-"pid": 8217,
+"pid": 8434,
 "player": "Aylah Cioffi",
 "sid": 9,
 "school": "RPI",
@@ -884,7 +884,7 @@
 },
 {
 "p": "W",
-"pid": 7000,
+"pid": 7004,
 "player": "Brooke Davis",
 "sid": 3,
 "school": "Colgate",
@@ -897,7 +897,7 @@
 },
 {
 "p": "W",
-"pid": 8973,
+"pid": 9197,
 "player": "Anna Phillips",
 "sid": 12,
 "school": "Yale",
@@ -923,7 +923,7 @@
 },
 {
 "p": "W",
-"pid": 7974,
+"pid": 8191,
 "player": "Aynsley D'Ottavio",
 "sid": 8,
 "school": "Quinnipiac",
@@ -936,7 +936,7 @@
 },
 {
 "p": "W",
-"pid": 8218,
+"pid": 8435,
 "player": "Taryn Rathwell",
 "sid": 9,
 "school": "RPI",
@@ -949,7 +949,7 @@
 },
 {
 "p": "W",
-"pid": 8952,
+"pid": 9176,
 "player": "Molly Boyle",
 "sid": 12,
 "school": "Yale",
@@ -962,7 +962,7 @@
 },
 {
 "p": "W",
-"pid": 6808,
+"pid": 6812,
 "player": "Keira Hurry",
 "sid": 2,
 "school": "Clarkson",
@@ -975,7 +975,7 @@
 },
 {
 "p": "W",
-"pid": 7985,
+"pid": 8202,
 "player": "Bryn Prier",
 "sid": 8,
 "school": "Quinnipiac",
@@ -988,7 +988,7 @@
 },
 {
 "p": "W",
-"pid": 7974,
+"pid": 8191,
 "player": "Aynsley D'Ottavio",
 "sid": 8,
 "school": "Quinnipiac",
@@ -1001,7 +1001,7 @@
 },
 {
 "p": "W",
-"pid": 7985,
+"pid": 8202,
 "player": "Bryn Prier",
 "sid": 8,
 "school": "Quinnipiac",
@@ -1014,7 +1014,7 @@
 },
 {
 "p": "W",
-"pid": 8217,
+"pid": 8434,
 "player": "Aylah Cioffi",
 "sid": 9,
 "school": "RPI",
@@ -1027,7 +1027,7 @@
 },
 {
 "p": "W",
-"pid": 6823,
+"pid": 6827,
 "player": "Kate Manness",
 "sid": 2,
 "school": "Clarkson",
@@ -1053,7 +1053,7 @@
 },
 {
 "p": "W",
-"pid": 6825,
+"pid": 6829,
 "player": "Jessie Pellerin",
 "sid": 2,
 "school": "Clarkson",
@@ -1066,7 +1066,7 @@
 },
 {
 "p": "W",
-"pid": 7412,
+"pid": 7475,
 "player": "Hamilton Doster",
 "sid": 5,
 "school": "Dartmouth",
@@ -1079,7 +1079,7 @@
 },
 {
 "p": "W",
-"pid": 8956,
+"pid": 9180,
 "player": "Cami Bell",
 "sid": 12,
 "school": "Yale",
@@ -1092,7 +1092,7 @@
 },
 {
 "p": "W",
-"pid": 6818,
+"pid": 6822,
 "player": "Raedyn Spademan",
 "sid": 2,
 "school": "Clarkson",
@@ -1118,7 +1118,7 @@
 },
 {
 "p": "W",
-"pid": 6826,
+"pid": 6830,
 "player": "Shelby Laidlaw",
 "sid": 2,
 "school": "Clarkson",
@@ -1131,7 +1131,7 @@
 },
 {
 "p": "W",
-"pid": 7221,
+"pid": 7225,
 "player": "Delaney Fleming",
 "sid": 4,
 "school": "Cornell",
