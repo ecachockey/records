@@ -966,7 +966,7 @@ async function route(){
 }
 let ROUTE_KEEP_SCROLL=false;let ERA_VIEW=true;
 /* Correction-request form (Apps Script web app). Paste its /exec URL here; the footer link stays hidden while empty. */
-const CORRECTION_URL='';
+const CORRECTION_URL='https://script.google.com/macros/s/AKfycbzCymJTyr_QfXC5xWkcOIe9lDAH7ZAZpCFZT3nBh0s7u_sAXDhUUJvMLPikKVbHv7hY/exec';
 function corrLink(){const w=$('#corrwrap'),a=$('#corrlink');if(!w||!a)return;if(!CORRECTION_URL){w.hidden=true;return}w.hidden=false;
   const h=decodeURIComponent(location.hash.slice(1)||'home');const q={program:S.p||'',page:'#'+h};
   if(h.startsWith('player-')&&S.pl){const x=S.pl.get(+h.split('-')[1]);if(x){q.player=x.name;q.school=SN(x.sid);q.program=x.p}}
