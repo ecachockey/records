@@ -137,6 +137,16 @@ tr.tot td{font-weight:700;background:var(--raise)}
 td.rk{color:var(--muted);width:2.5em}
 .src{font-size:11px;color:var(--muted);font-family:ui-monospace,Menlo,monospace}
 .more{margin-top:10px}
+@media(max-width:560px){.bar{grid-template-columns:minmax(80px,110px) 1fr minmax(3em,auto)}}
+.tt{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin:0 0 4px}
+.tt span{font-size:12px;color:var(--muted)}
+.tt button{background:none;border:1px solid var(--line);border-radius:4px;padding:3px 9px;font-size:12px;color:var(--muted);cursor:pointer}
+.tt button:hover{border-color:var(--blue);color:var(--ink)}
+@media print{.tt{display:none}}
+.lnk{background:none;border:0;padding:0;font:inherit;color:var(--link);cursor:pointer;text-align:left}
+.lnk:hover{text-decoration:underline}
+.ltlist{scroll-margin-top:170px;margin-top:16px;padding-top:14px;border-top:2px solid var(--line)}
+.ltlist h3{margin:0;font-size:16px}
 
 /* controls */
 .ctrls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -873,7 +883,7 @@ function closeKeys(){const k=$('#keys');if(k)k.hidden=true;document.body.classLi
 /* ================================================================ routing */
 /* public copy (make_hostable.py sets window.ECAC_PUBLIC): no Ask page, no Data desk, no source/flag switch (Nick, Nov. 28, 2026) */
 const PUB=!!window.ECAC_PUBLIC;
-const VIEWS=[['home','Home'],['seasons','Seasons'],['champions','Champions'],['schools','Schools'],['coaches','Coaches'],['players','Players'],['records','Records'],['awards','Awards'],['h2h','Head-to-Head'],['notes','Game notes'],['ask','Ask']].filter(v=>!(PUB&&(v[0]==='ask'||v[0]==='notes')));
+const VIEWS=[['home','Home'],['seasons','Seasons'],['champions','Champions'],['schools','Schools'],['coaches','Coaches'],['players','Players'],['records','Records'],['awards','Awards'],['h2h','Head-to-Head'],['streaks','Streaks'],['last','The Last Time'],['notes','Game notes'],['ask','Ask']].filter(v=>!(PUB&&(v[0]==='ask'||v[0]==='notes')));
 function nav(){document.body.classList.toggle('wprog',S.p==='W');
   const cur=(location.hash.slice(1)||'home').split('-')[0];
   const map={season:'seasons',school:'schools',player:'players',final:'champions',coach:'coaches'};
@@ -896,8 +906,8 @@ function navGroups(){
   const has=k=>VIEWS.some(v=>v[0]===k);
   const G=[{label:'Home',items:[['home','Home']]},
     {label:'History',items:[...(hofOn()?[['hof','Hall of Fame']]:[]),['seasons','Seasons'],['champions','Champions'],['awards','Awards']]},
-    {label:'Teams',items:[['schools','Schools'],...(has('coaches')?[['coaches','Coaches']]:[]),['h2h','Head-to-Head']]},
-    {label:'Players',items:[['players','Players'],['records','Records'],...(CFG.kiosk?[['trivia','Trivia']]:[])]}];
+    {label:'Teams',items:[['schools','Schools'],...(has('coaches')?[['coaches','Coaches']]:[]),['h2h','Head-to-Head'],['streaks','Streaks']]},
+    {label:'Players',items:[['players','Players'],['records','Records'],['last','The Last Time'],...(CFG.kiosk?[['trivia','Trivia']]:[])]}];
   if(!PUB&&!CFG.kiosk)G.push({label:'Tools',tools:1,items:[['notes','Game notes'],['ask','Ask'],['data','Data desk']]});
   return G}
 function _covlink(){const cl=$('#covlink');if(cl)cl.href='#coverage-'+S.p.toLowerCase()}
@@ -943,6 +953,8 @@ async function route(){
     else if(v==='h2h')html=await vH2H();
     else if(v==='notes'&&!PUB)html=await vNotes();
     else if(v==='data'&&!PUB)html=await vData();
+    else if(v==='streaks')html=await vStreaks();
+    else if(v==='last')html=await vLast();
     else if(v==='hof')html=await vHOF(h.slice(4));
     else if(v==='trivia')html=await vTrivia();
     else html=await vHome();
@@ -2212,6 +2224,189 @@ async function vData(){
     document.querySelectorAll('[data-ck]').forEach(b=>b.onclick=()=>{S.ck=b.dataset.ck;ROUTE_KEEP_SCROLL=true;route()});
     let tm;$('#fq').oninput=e=>{clearTimeout(tm);S.fq=e.target.value;tm=setTimeout(()=>{ROUTE_KEEP_SCROLL=true;route().then(()=>{const x=$('#fq');x.focus();x.setSelectionRange(x.value.length,x.value.length)})},250)}});
 }
+
+/* ================================================================ STREAKS & DROUGHTS, THE LAST TIME (Nick, Dec. 22, 2026)
+   Built in the browser from the game logs, box scores and championship tables, so they stay current with every update.
+   A streak only runs through seasons whose game log is fully dated and adds up to the school's record in the standings.
+   A run that touches a season that doesn't is marked "or more", because the archive can't see where it really started or stopped. */
+const gDay=g=>/^\d{4}-\d\d-\d\d$/.test(g.date||'')?g.date:'';
+const gKey=g=>gDay(g)||g.season.slice(0,4)+'-08';
+const dCell=g=>gDay(g)?apD(g.date):g.season;
+const dNum=g=>+gKey(g).replace(/-/g,'').padEnd(8,'0');
+const isMember=(p,sid,se)=>{if(!S.memSet)S.memSet=new Set(S.core.ALL.st.map(r=>r.p+'|'+r.sid+'|'+r.season));return S.memSet.has(p+'|'+sid+'|'+se)};
+const curSchools=p=>{const last=S.core.ALL.seasons[p][0];return S.core.ALL.st.filter(r=>r.p===p&&r.season===last).map(r=>S.core.sch.get(r.sid)).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name))};
+const oppCell=(g,p)=>`${g.site==='A'?'at':'vs.'} ${g.oid&&['current','former'].includes((S.core.sch.get(g.oid)||{}).status)?sLink(g.oid,g.opp,p):esc(g.opp||'')}`;
+const scoreOf=g=>`${g.res} ${g.gf}–${g.ga}${otS(g)}`;
+const STK_KIND={win:['Winning',g=>g.res==='W'],unb:['Unbeaten',g=>g.res==='W'||g.res==='T']};
+const STK_SCOPE={all:['All games',()=>true],ecac:['ECAC games',g=>g.type==='conference'],home:['Home',g=>g.site==='H'],road:['Road',g=>g.site==='A']};
+function seasonLogs(p){
+  S.slog=S.slog||{};if(S.slog[p])return S.slog[p];
+  const by=new Map();for(const g of S.gmAll){if(g.p!==p||g.type==='exhibition'||!g.res)continue;const k=g.sid+'|'+g.season;if(!by.has(k))by.set(k,[]);by.get(k).push(g)}
+  /* sites the two schools' logs disagree on: the game can't be counted as home or road for either */
+  if(!S.siteBad){S.siteBad=new Set();const ix=new Map();for(const g of S.gmAll)if(gDay(g)&&g.oid&&g.site)ix.set([g.p,g.date,g.sid,g.oid,g.gf,g.ga].join('|'),g);
+    const flip={H:'A',A:'H',N:'N'};for(const g of ix.values()){const o=ix.get([g.p,g.date,g.oid,g.sid,g.ga,g.gf].join('|'));if(o&&o.site!==flip[g.site])S.siteBad.add(g)}}
+  const cnt=gs=>{const c={W:0,L:0,T:0};for(const g of gs)c[g.res]++;return c};
+  const same=(c,w,l,t)=>w!=null&&c.W===w&&c.L===(l||0)&&c.T===(t||0);
+  const out=new Map();
+  for(const r of S.core.ALL.st){if(r.p!==p)continue;
+    const gs=(by.get(r.sid+'|'+r.season)||[]).slice().sort((a,b)=>gKey(a).localeCompare(gKey(b)));
+    const dated=gs.length>0&&gs.every(gDay),unv=dated&&r.w==null,full=dated&&(unv||same(cnt(gs),r.w,r.l,r.t)),sites=full&&gs.every(g=>g.site);
+    const lg=gs.filter(g=>g.type==='conference');
+    if(!out.has(r.sid))out.set(r.sid,[]);
+    out.get(r.sid).push({season:r.season,y:ss(r.season),gs,unv,ok:{all:full,home:sites,road:sites,ecac:gs.length>0&&lg.length>0&&lg.every(gDay)&&same(cnt(lg),r.cw,r.cl,r.ct)}})}
+  for(const a of out.values())a.sort((x,y)=>x.y-y.y);
+  return S.slog[p]=out}
+function streakRuns(p,kind,scope){
+  const hit=STK_KIND[kind][1],inS=STK_SCOPE[scope][1],logs=seasonLogs(p),last=S.core.ALL.seasons[p][0],runs=[];
+  for(const [sid,seas] of logs){let r=null,open=true,prev=null;
+    const close=(o,by)=>{if(r){r.open=r.open||o;r.by=by||null;runs.push(r);r=null}};
+    for(const s of seas){
+      const gap=prev!=null&&s.y!==prev+1&&!(prev===2019&&s.y===2021);
+      if(gap){close(true);open=true}
+      prev=s.y;
+      if(!s.ok[scope]){close(true);open=true;continue}
+      for(const g of s.gs){
+        if((scope==='home'||scope==='road')&&S.siteBad.has(g)){if(hit(g)){if(r)r.open=true;else open=true}else{close(true);open=true}continue}
+        if(!inS(g))continue;
+        if(hit(g)){if(!r)r={sid,n:0,w:0,t:0,from:g,open};r.n++;if(s.unv)r.unv=true;if(g.res==='W')r.w++;else r.t++;r.to=g}
+        else close(false,g);
+        open=false}
+    }
+    if(r){r.active=r.to.season===last||(seas[seas.length-1].season===last&&seas[seas.length-1].ok[scope]);if(!r.active)r.open=true;r.by=null;runs.push(r)}
+  }
+  return runs.sort((a,b)=>b.n-a.n||gKey(b.to).localeCompare(gKey(a.to)))}
+const plus=r=>(r.open?`<span title="May be longer: it touches a season or game the archive can't fully check">+</span>`:'')+(r.unv?`<span title="The standings on file have no overall record to check this season's log against">*</span>`:'');
+async function vStreaks(){
+  await needGames();const p=S.p,tab=S.stTab||'long';
+  const tabs=[['long','Longest streaks'],['now','Active streaks'],['drought','Title droughts'],['last','Last win vs. each school']];
+  const head=`<div><div class="eyebrow">${PN[p]}</div><h1>Streaks &amp; droughts</h1><p class="lede">Team streaks during ECAC Hockey membership, how long each school has waited for a title, and the last time one school beat another.</p></div>
+   <div class="seg" role="group" aria-label="Streak page">${tabs.map(([k,l])=>`<button data-sttab="${k}" aria-pressed="${tab===k}">${l}</button>`).join('')}</div>`;
+  const body=tab==='now'?activeStreaks(p):tab==='drought'?titleDroughts(p):tab==='last'?lastWins(p):longStreaks(p);
+  return `<div class="stack">${head}${body}</div>`+deferred(async()=>{
+    const go=(sel,fn)=>document.querySelectorAll(sel).forEach(b=>b.onclick=()=>{fn(b);ROUTE_KEEP_SCROLL=true;route()});
+    go('[data-sttab]',b=>S.stTab=b.dataset.sttab);go('[data-stk]',b=>S.stKind=b.dataset.stk);go('[data-sts]',b=>S.stScope=b.dataset.sts);
+    const l=$('#lwsch');if(l)l.onchange=e=>{S.lwSch=S.lwSch||{};S.lwSch[p]=+e.target.value;ROUTE_KEEP_SCROLL=true;route()}})}
+const stkNote=`<p class="note" style="margin-top:8px">Regular-season and playoff games, exhibitions excluded. Shootouts count as ties. Seasons whose game-by-game log doesn't add up to the school's record in the standings are left out. A plus sign means the streak may be longer: it touches one of those seasons, the edge of the school's ECAC years, or a game the two schools' logs place at different sites. An asterisk means there is no overall record on file to check that season's log against.</p>`;
+function longStreaks(p){
+  const kind=S.stKind||'win',scope=S.stScope||'all';const runs=streakRuns(p,kind,scope).filter(r=>r.n>1);
+  const cut=runs.length>25?runs[24].n:0,rows=runs.filter(r=>r.n>=cut).slice(0,40);
+  let rk=0;rows.forEach((r,i)=>{if(!i||r.n!==rows[i-1].n)rk=i+1;r.rk=rk});
+  return `<div class="ctrls"><div class="seg" role="group" aria-label="Kind of streak">${Object.entries(STK_KIND).map(([k,v])=>`<button data-stk="${k}" aria-pressed="${kind===k}">${v[0]}</button>`).join('')}</div>
+    <div class="seg" role="group" aria-label="Games counted">${Object.entries(STK_SCOPE).map(([k,v])=>`<button data-sts="${k}" aria-pressed="${scope===k}">${v[0]}</button>`).join('')}</div></div>
+   <div class="panel"><h2>Longest ${STK_KIND[kind][0].toLowerCase()} streaks${scope==='all'?'':scope==='ecac'?', ECAC games':', '+scope+' games'}</h2>${table([{h:'#',n:1,cls:'rk',k:'rk'},{h:'School',f:r=>sLink(r.sid,'',p)},{h:'Games',n:1,v:r=>r.n,s:r=>r.n,f:r=>`<strong>${r.n}</strong>${plus(r)}`},
+     ...(kind==='unb'?[{h:'W-L-T',n:1,v:r=>`${r.w}-0-${r.t}`}]:[]),{h:'Started',cls:'nw',v:r=>dCell(r.from),f:r=>esc(dCell(r.from)),s:r=>dNum(r.from)},{h:'Last game',cls:'nw',f:r=>esc(dCell(r.to)),s:r=>dNum(r.to)},
+     {h:'Ended by',f:r=>r.active?'<strong>Active</strong>':r.by?`${oppCell(r.by,p)}, ${esc(scoreOf(r.by))}`:'<span class="muted">Not known</span>'}],rows)}${stkNote}</div>`}
+function activeStreaks(p){
+  const last=S.core.ALL.seasons[p][0],act={};
+  for(const k of ['win','unb'])for(const s of Object.keys(STK_SCOPE)){const m=act[k+s]=new Map();for(const r of streakRuns(p,k,s))if(r.active)m.set(r.sid,r)}
+  const L=seasonLogs(p);const okNow=(sid,s)=>{const a=L.get(sid);const x=a&&a[a.length-1];return !!x&&x.season===last&&x.ok[s]};
+  const col=(h,k,s)=>({h,n:1,s:x=>okNow(x.id,s)?(act[k+s].get(x.id)||{n:0}).n:-1,f:x=>{if(!okNow(x.id,s))return '<span class="muted" title="This season\'s log can\'t be checked for these games yet">n/a</span>';const r=act[k+s].get(x.id);return r?`${r.n>=5?`<strong>${r.n}</strong>`:r.n}${plus(r)}`:'0'}});
+  const rows=curSchools(p);
+  const lastG=x=>{const a=(L.get(x.id)||[]).slice(-1)[0];return a&&a.gs[a.gs.length-1]};
+  return `<div class="panel"><h2>Active streaks, ${esc(last)}</h2>${table([{h:'School',f:x=>sLink(x.id,'',p)},col('Wins in a row','win','all'),col('Unbeaten','unb','all'),col('ECAC wins','win','ecac'),col('ECAC unbeaten','unb','ecac'),col('Home unbeaten','unb','home'),col('Road unbeaten','unb','road'),
+    {h:'Last game',s:x=>lastG(x)?dNum(lastG(x)):0,f:x=>{const g=lastG(x);return g?`${esc(dCell(g))}: ${esc(scoreOf(g))} ${oppCell(g,p)}`:''}}],rows)}
+    <p class="note" style="margin-top:8px">Games in a row through each school's last game in the archive, carried over from earlier seasons. n/a means this season's log doesn't yet mark every ECAC game, so the streak can't be confirmed.</p></div>`}
+function titleDroughts(p){
+  const A=S.core.ALL,fin=A.fin.filter(f=>f.p===p&&f.cid),base=Math.max(...fin.map(f=>ss(f.season)));
+  const max=a=>a.length?a.reduce((x,y)=>ss(y)>ss(x)?y:x):null;
+  const rcs=A.rcs.filter(r=>r[0]===p),rbase=Math.max(...rcs.map(r=>ss(r[1])));
+  const nc=A.post.filter(r=>r.p===p&&/NCAA/.test(r.comp)),nbase=nc.length?Math.max(...nc.map(r=>ss(r.season))):0;
+  const rows=curSchools(p).map(x=>{
+    return {x,t:max(fin.filter(f=>f.cid===x.id).map(f=>f.season)),f:max(fin.filter(f=>f.cid===x.id||f.rid===x.id).map(f=>f.season)),r:max(rcs.filter(r=>r[2]===x.id).map(r=>r[1])),n:max(nc.filter(r=>r.aid===x.id||r.bid===x.id).map(r=>r.season))}});
+  const col=(h,k,b,link)=>({h,s:r=>r[k]?ss(r[k]):0,f:r=>{if(!r[k])return '<span class="muted">Never</span>';const y=ss(r[k])+1,d=b-ss(r[k]);return `${link?`<a href="#final-${p.toLowerCase()}-${r[k]}">${y}</a>`:seasonLink(r[k],p).replace(/>[^<]+</,`>${y}<`)} <span class="muted small">${d<=0?'(most recent)':`(${d} season${d>1?'s':''} ago)`}</span>`}});
+  return `<div class="panel"><h2>How long has it been?</h2>${table([{h:'School',f:r=>sLink(r.x.id,'',p)},col('Last tournament title','t',base,1),col('Last title game','f',base,1),col('Last regular-season title','r',rbase),col('Last NCAA tournament','n',nbase)],rows)}
+    <p class="note" style="margin-top:8px">Years are the spring each season ended. Seasons ago counts back from the most recent one completed, including the 2020 and 2021 pandemic seasons. Shared regular-season titles count. NCAA trips are the ones made as an ECAC member${p==='W'?'; the women\'s NCAA tournament began in 2001':''}. Never means never as an ECAC member.</p></div>`}
+function lastWins(p){
+  const cur=curSchools(p);const a=(S.lwSch&&S.lwSch[p])||(cur.find(s=>s.name==='Cornell')||cur[0]).id;
+  const rows=cur.filter(s=>s.id!==a).map(s=>{const g=seriesOf(S.gmAll,p,a,s.id);let n=0;while(n<g.length&&g[n].res===g[0].res)n++;
+    return {s,g,n,w:g.find(x=>x.res==='W'),hw:g.find(x=>x.res==='W'&&x.site==='H'),rw:g.find(x=>x.res==='W'&&x.site==='A'),l:g.find(x=>x.res==='L')}});
+  const c=(h,k)=>({h,s:r=>r[k]?dNum(r[k]):0,cls:'nw',f:r=>r[k]?`${esc(dCell(r[k]))}, ${r[k].gf}–${r[k].ga}${esc(otS(r[k]))}`:'<span class="muted">None on file</span>'});
+  return `<div class="ctrls"><label class="muted small" for="lwsch">School</label><select id="lwsch">${cur.map(s=>`<option value="${s.id}" ${s.id===a?'selected':''}>${esc(s.name)}</option>`).join('')}</select></div>
+   <div class="panel"><h2>The last time ${esc(SN(a))} beat each school</h2>${table([{h:'Opponent',f:r=>sLink(r.s.id,'',p)},c('Last win','w'),c('Last home win','hw'),c('Last road win','rw'),c('Last loss','l'),{h:'Now',s:r=>r.g[0]?(r.g[0].res==='W'?r.n:r.g[0].res==='L'?-r.n:0):0,f:r=>r.g[0]?`${r.g[0].res==='W'?'Won':r.g[0].res==='L'?'Lost':'Tied'} ${r.n===1?'last':'last '+r.n}`:''}],rows)}
+   <p class="note" style="margin-top:8px">Scores are shown from ${esc(SN(a))}'s side and cover every game on file between the two schools, including years before both were in the league. Neutral-site wins count under Last win only.</p></div>`}
+
+const otC=t=>{const s=String(t||'').toUpperCase();if(!/OT/.test(s))return 0;const m=s.match(/(\d)\s*OT/);return m?+m[1]:1};
+/* Game logs often say only "OT" for a longer playoff game; the tournament brackets carry the number of overtimes. */
+function otN(g){const n=otC(g.ot);if(!n||g.res!=='W'||!['ecac_postseason','ncaa'].includes(g.type))return n;
+  if(!S.otPost){S.otPost=new Map();for(const r of S.core.ALL.post){if(r.as==null||r.bs==null)continue;const aw=r.as>r.bs,k=[r.p,r.season,aw?r.aid:r.bid,aw?r.bid:r.aid,Math.max(r.as,r.bs),Math.min(r.as,r.bs)].join('|');if(!S.otPost.has(k))S.otPost.set(k,[]);S.otPost.get(k).push(otC(r.ot))}}
+  const v=S.otPost.get([g.p,g.season,g.sid,g.oid,g.gf,g.ga].join('|'))||[];return v.length&&v.every(x=>x===v[0])?Math.max(n,v[0]):n}
+const scoreOT=g=>{const n=otN(g);return n>1?`${g.res} ${g.gf}–${g.ga} (${n}OT)`:scoreOf(g)};
+const into3=g=>g.tb&&g.tb[0]&&g.tb[1]&&g.tb[0].length>=3&&g.tb[1].length>=3?(g.tb[0][0]+g.tb[0][1])-(g.tb[1][0]+g.tb[1][1]):null;
+const LT_PLAYER=[['g3','Hat trick',l=>l.G>=3],['g4','Four or more goals',l=>l.G>=4],['g5','Five or more goals',l=>l.G>=5],['a4','Four or more assists',l=>l.A>=4],['a5','Five or more assists',l=>l.A>=5],['p5','Five or more points',l=>l.G+l.A>=5],['p6','Six or more points',l=>l.G+l.A>=6],['pp2','Two or more power-play goals',l=>l.ppg>=2],['pp3','Three or more power-play goals',l=>l.ppg>=3],['sh2','Two or more shorthanded goals',l=>l.shg>=2],
+  ['so','Goalie shutout',l=>l.goalie&&l.so>0],['sv40','40 or more saves',l=>l.goalie&&l.sv>=40],['sv50','50 or more saves',l=>l.goalie&&l.sv>=50],['sv60','60 or more saves',l=>l.goalie&&l.sv>=60],['gg','Goal by a goalie',l=>l.goalie&&l.G>=1]];
+const LT_TEAM=[['t10','Scored 10 or more',g=>g.gf>=10],['m7','Won by seven or more',g=>g.gf-g.ga>=7],['sho','Won by shutout',g=>g.res==='W'&&g.ga===0],['s1','Won 1–0',g=>g.res==='W'&&g.gf===1&&g.ga===0],['s0','Scoreless tie',g=>g.gf===0&&g.ga===0],['ot','Won in overtime',g=>g.res==='W'&&otN(g)>=1],['ot2','Won in two or more overtimes',g=>g.res==='W'&&otN(g)>=2],['ot3','Won in three or more overtimes',g=>g.res==='W'&&otN(g)>=3]];
+const LT_BOX=[['cb1','Won after trailing entering the third',g=>g.res==='W'&&into3(g)!=null&&into3(g)<=-1],['cb2','Won after trailing by two or more entering the third',g=>g.res==='W'&&into3(g)!=null&&into3(g)<=-2],['cb3','Won after trailing by three or more entering the third',g=>g.res==='W'&&into3(g)!=null&&into3(g)<=-3]];
+const LT_TYPES=[['','All games'],['conference','ECAC regular season'],['ecac_postseason','ECAC playoffs'],['ncaa','NCAA tournament']];
+async function vLast(){
+  const [,PG]=await Promise.all([needGames(),needPG(),needPlayers()]);const p=S.p,ty=S.ltType||'',sch=(S.ltSch||{})[p]||'',since=PG.since[p];
+  const okG=g=>g.p===p&&g.type!=='exhibition'&&(!ty||g.type===ty)&&(!sch||g.sid===+sch)&&isMember(p,g.sid,g.season);
+  const newest=(a,f)=>a.sort((x,y)=>f(y).date.localeCompare(f(x).date));
+  const lines=PG.lines.filter(l=>okG(l.g)&&okName(l.player)),boxG=[...new Set(PG.lines.map(l=>l.g))].filter(okG);
+  const team=S.gmAll.filter(g=>okG(g)&&g.res);
+  const rowsP=LT_PLAYER.map(([k,t,f])=>({k,t,hits:newest(lines.filter(f),l=>l.g)}));
+  const rowsT=LT_TEAM.map(([k,t,f])=>({k,t,hits:team.filter(f).sort((x,y)=>gKey(y).localeCompare(gKey(x)))})),rowsB=LT_BOX.map(([k,t,f])=>({k,t,hits:newest(boxG.filter(f),g=>g)}));
+  const line=l=>l.goalie?(l.G?`${l.G} goal, `:'')+`${l.sv} saves, ${l.gag} allowed`:`${l.G} G, ${l.A} A`;
+  const pl=l=>{const id=findPid(p,l.g.sid,l.player,l.g.season);return id?pLink(id,l.player):esc(l.player)};
+  const none=r=>r.hits.length?null:'<span class="muted">None on file</span>';
+  const btn=r=>r.hits.length>1?`<button class="lnk" data-lt="${r.k}" aria-expanded="${S.ltOpen===r.k}">${esc(r.t)}</button>`:esc(r.t);
+  const game=g=>`${oppCell(g,p)}, ${esc(scoreOT(g))}`;
+  const pc=[{h:'Player',f:x=>pl(x)},{h:'School',f:x=>sLink(x.g.sid,'',p)},{h:'Line',cls:'nw',f:x=>esc(line(x))},{h:'Date',cls:'nw',f:x=>esc(dCell(x.g)),s:x=>dNum(x.g)},{h:'Game',f:x=>game(x.g)},{h:'',f:x=>boxLink(x.g,1)}];
+  const tc=[{h:'School',f:x=>sLink(x.sid,'',p)},{h:'Date',cls:'nw',f:x=>esc(dCell(x)),s:x=>dNum(x)},{h:'Game',f:x=>game(x)},{h:'',f:x=>boxLink(x,1)}];
+  const wrap=cols=>[{h:'The last…',f:btn},...cols.map((c,i)=>({...c,f:r=>r.hits.length?c.f(r.hits[0]):i?'':none(r),s:c.s?r=>r.hits.length?c.s(r.hits[0]):0:undefined})),{h:'Times',n:1,v:r=>r.hits.length,s:r=>r.hits.length,f:r=>r.hits.length.toLocaleString()}];
+  const openRow=[...rowsP.map(r=>[r,pc]),...rowsT.map(r=>[r,tc]),...rowsB.map(r=>[r,tc])].find(([r])=>r.k===S.ltOpen&&r.hits.length);
+  const list=set=>openRow&&set.includes(openRow[0])?`<div class="ltlist" id="ltlist"><div class="ph"><h3>${esc(openRow[0].t)}: ${openRow[0].hits.length>25?'25 most recent':'every time'}</h3><button class="btn" data-lt="${openRow[0].k}">Close</button></div>${table(openRow[1],openRow[0].hits.slice(0,25))}</div>`:'';
+  const opts=curSchools(p);
+  const what=(LT_TYPES.find(t=>t[0]===ty)||LT_TYPES[0])[1].toLowerCase().replace('ecac','ECAC').replace('ncaa','NCAA');
+  return `<div class="stack"><div><div class="eyebrow">${PN[p]}</div><h1>The last time</h1><p class="lede">The most recent time it happened in ECAC Hockey. Pick a school or a type of game, and select any line to see earlier ones.</p></div>
+   <div class="ctrls"><select id="ltsch" aria-label="School"><option value="">All schools</option>${opts.map(s=>`<option value="${s.id}" ${+sch===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select>
+    <div class="seg" role="group" aria-label="Type of game">${LT_TYPES.map(([k,l])=>`<button data-ltt="${k}" aria-pressed="${ty===k}">${l}</button>`).join('')}</div></div>
+   <div class="panel"><h2>Players</h2>${table(wrap(pc),rowsP)}${list(rowsP)}<p class="note" style="margin-top:8px">From ${boxG.length.toLocaleString()} team box scores (${what}) since ${esc(since)}. Earlier games, and any game without a box score on file, aren't covered. Times counts how often it has happened in those box scores.</p></div>
+   <div class="panel"><h2>Teams</h2>${table(wrap(tc),rowsT)}${list(rowsT)}<p class="note" style="margin-top:8px">From every game on file in each school's ECAC Hockey years. Shootouts count as ties. Some older playoff games are recorded only as OT, so a few longer ones may be missing from the multiple-overtime lines.</p></div>
+   <div class="panel"><h2>Comebacks</h2>${table(wrap(tc),rowsB)}${list(rowsB)}<p class="note" style="margin-top:8px">From box scores with goals by period, since ${esc(since)}.</p></div>
+   ${ty===''||ty==='ecac_postseason'?lastFinals(p,sch):''}</div>`+deferred(async()=>{
+    const s=$('#ltsch');if(s)s.onchange=e=>{S.ltSch=S.ltSch||{};S.ltSch[p]=e.target.value;ROUTE_KEEP_SCROLL=true;route()};
+    document.querySelectorAll('[data-ltt]').forEach(b=>b.onclick=()=>{S.ltType=b.dataset.ltt;S.ltOpen='';ROUTE_KEEP_SCROLL=true;route()});
+    document.querySelectorAll('[data-lt]').forEach(b=>b.onclick=async()=>{const k=b.dataset.lt;S.ltOpen=S.ltOpen===k?'':k;ROUTE_KEEP_SCROLL=true;await route();const x=$('#ltlist');if(x)x.scrollIntoView({block:'nearest'})})})}
+function lastFinals(p,sch){
+  const A=S.core.ALL,F=A.fin.filter(f=>f.p===p&&f.cid).sort((a,b)=>a.year-b.year);
+  const sc=f=>{const m=String(f.score||'').match(/(\d+)\D+(\d+)/);return m?[+m[1],+m[2]]:null};
+  const won=(f,n)=>{for(let i=1;i<n;i++)if(!F.some(x=>x.year===f.year-i&&x.cid===f.cid))return false;return true};
+  const T=[['Overtime final',f=>/OT/.test(f.score||'')],['Shutout in the final',f=>{const s=sc(f);return s&&s[1]===0}],['Final decided by five or more',f=>{const s=sc(f);return s&&s[0]-s[1]>=5}],['Back-to-back champion',f=>won(f,2)],['Three titles in a row',f=>won(f,3)],['Champion that also won the regular season',f=>A.rcs.some(r=>r[0]===p&&r[1]===f.season&&r[2]===f.cid)],['Champion that did not win the regular season',f=>A.rcs.some(r=>r[0]===p&&r[1]===f.season)&&!A.rcs.some(r=>r[0]===p&&r[1]===f.season&&r[2]===f.cid)],['First-time champion',f=>!F.some(x=>x.year<f.year&&x.cid===f.cid)]];
+  const rows=T.map(([t,fn])=>{const h=F.filter(f=>(!sch||f.cid===+sch)&&fn(f));return {t,f:h[h.length-1],n:h.length}});
+  return `<div class="panel"><h2>Championship games</h2>${table([{h:'The last…',v:r=>r.t},{h:'Champion',f:r=>r.f?sLink(r.f.cid,r.f.craw,p):'<span class="muted">None on file</span>'},{h:'Year',s:r=>r.f?r.f.year:0,f:r=>r.f?`<a href="#final-${p.toLowerCase()}-${r.f.season}">${r.f.year}</a>`:''},{h:'Final',f:r=>r.f?`${esc(r.f.score||'')} over ${sLink(r.f.rid,r.f.rraw,p)}`:''},{h:'Times',n:1,v:r=>r.n}],rows)}<p class="note" style="margin-top:8px">ECAC tournament title games${sch?` won by ${esc(SN(+sch))}`:''}, ${F[0].year} to ${F[F.length-1].year}. Shared regular-season titles count.</p></div>`}
+
+/* ================================================================ COPY / CSV on every table of four rows or more (Nick, Dec. 22, 2026) */
+const DATEY=/^(?!\d{4}-\d\d-\d\d$)\d+[-–]\d+([-–]\d+)?$/; /* records, scores and seasons that spreadsheets would turn into dates */
+function tableRows(tw){
+  let t=tw.querySelector('table');
+  if(tw.id&&MORE[tw.id]&&document.querySelector(`[data-more="${tw.id}"]`)){const d=document.createElement('template');d.innerHTML=MORE[tw.id]();t=d.content.querySelector('table')}
+  const cell=c=>{const x=c.cloneNode(true);x.querySelectorAll('[hidden],svg').forEach(e=>e.remove());return x.textContent.replace(/\u00a0/g,' ').replace(/\s*↗/g,'').replace(/\s+/g,' ').trim()};
+  const raw=[...t.rows].map(r=>[...r.cells].flatMap(c=>[cell(c),...Array(Math.max(0,(c.colSpan||1)-1)).fill('')]));
+  const w=Math.max(...raw.map(r=>r.length));const keep=[];for(let i=0;i<w;i++){const v=raw.slice(t.tHead?1:0).map(r=>r[i]||'').filter(Boolean);if((t.tHead&&raw[0][i])||v.some(x=>x!=='Box'&&x!=='Box score'))keep.push(i)}
+  return raw.map(r=>keep.map(i=>r[i]||''))}
+function tableTitle(tw){const h1=$('#main h1'),pn=tw.closest('.panel')||tw.parentElement,h2=pn&&pn.querySelector('h2,h3');const inH=tw.closest('.ltlist');const a=[PN[S.p],h1&&h1.textContent,(inH?inH.querySelector('h3'):h2)?.textContent].filter(Boolean).map(x=>x.replace(/\s+/g,' ').trim());return [...new Set(a)].join(' ')}
+const csvCell=v=>DATEY.test(v)?`"=""${v.replace(/–/g,'-')}"""`:/^[=+@]/.test(v)||(/^-/.test(v)&&!/^-?[\d.]+$/.test(v))?`"'${v.replace(/"/g,'""')}"`:/[",\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v;
+async function copyRows(R){
+  const txt=R.map(r=>r.join('\t')).join('\n');
+  const html='<table>'+R.map((r,i)=>'<tr>'+r.map(v=>`<t${i?'d':'h'}${DATEY.test(v)?` style='mso-number-format:"\\@"'`:''}>${esc(v)}</t${i?'d':'h'}>`).join('')+'</tr>').join('')+'</table>';
+  try{await navigator.clipboard.write([new ClipboardItem({'text/plain':new Blob([txt],{type:'text/plain'}),'text/html':new Blob([html],{type:'text/html'})})]);return true}catch(e){}
+  let done=false;const h=e=>{e.clipboardData.setData('text/plain',txt);e.clipboardData.setData('text/html',html);e.preventDefault();done=true};
+  document.addEventListener('copy',h);try{document.execCommand('copy')}catch(e){}document.removeEventListener('copy',h);return done}
+async function saveCSV(R,name){
+  const blob=new Blob(['\ufeff'+R.map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
+  let dl=null;try{dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null}catch(e){dl=null}
+  if(dl){try{await dl.save({filename:name,data:blob});return true}catch(e){return e&&e.code==='declined'?null:false}}
+  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return true}
+function tblScan(){if(CFG.kiosk)return;
+  document.querySelectorAll('#main .tw').forEach(tw=>{const t=tw.querySelector('table');if(!t||t.classList.contains('cov')||tw.previousElementSibling?.classList.contains('tt'))return;
+    const n=t.tBodies[0]?t.tBodies[0].rows.length:0;if(n<4)return;
+    const d=document.createElement('div');d.className='tt';d.innerHTML='<span role="status"></span><button type="button" data-tt="copy" title="Copy this table to paste into a spreadsheet or email">Copy</button><button type="button" data-tt="csv" title="Download this table for Excel or Google Sheets">CSV</button>';tw.before(d)})}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-tt]');if(!b)return;
+  const bar=b.parentElement,tw=bar.nextElementSibling,say=m=>{const s=bar.firstElementChild;s.textContent=m;clearTimeout(bar._t);bar._t=setTimeout(()=>s.textContent='',3000)};
+  const R=tableRows(tw),n=(R.length-(tw.querySelector('thead')?1:0)).toLocaleString();
+  if(b.dataset.tt==='copy')say(await copyRows(R)?`Copied ${n} rows`:'Copy is blocked here. Try CSV');
+  else{const ok=await saveCSV(R,'ECAC '+tableTitle(tw).replace(/[^A-Za-z0-9 ,.-]+/g,'').replace(/ +/g,' ').slice(0,90).trim()+'.csv');say(ok?`Saved ${n} rows`:ok===null?'':'Download is blocked here. Try Copy')}});
+{let q=0;new MutationObserver(()=>{if(!q){q=1;requestAnimationFrame(()=>{q=0;tblScan()})}}).observe($('#main'),{childList:true,subtree:true})}
 
 /* ================================================================ boot */
 (async function(){
