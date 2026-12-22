@@ -883,7 +883,7 @@ function closeKeys(){const k=$('#keys');if(k)k.hidden=true;document.body.classLi
 /* ================================================================ routing */
 /* public copy (make_hostable.py sets window.ECAC_PUBLIC): no Ask page, no Data desk, no source/flag switch (Nick, Nov. 28, 2026) */
 const PUB=!!window.ECAC_PUBLIC;
-const VIEWS=[['home','Home'],['seasons','Seasons'],['champions','Champions'],['schools','Schools'],['coaches','Coaches'],['players','Players'],['records','Records'],['awards','Awards'],['h2h','Head-to-Head'],['streaks','Streaks'],['last','The Last Time'],['notes','Game notes'],['ask','Ask']].filter(v=>!(PUB&&(v[0]==='ask'||v[0]==='notes')));
+const VIEWS=[['home','Home'],['seasons','Seasons'],['champions','Champions'],['tourney','Tournament'],['schools','Schools'],['coaches','Coaches'],['players','Players'],['records','Records'],['awards','Awards'],['h2h','Head-to-Head'],['streaks','Streaks'],['last','The Last Time'],['notes','Game notes'],['ask','Ask']].filter(v=>!(PUB&&(v[0]==='ask'||v[0]==='notes')));
 function nav(){document.body.classList.toggle('wprog',S.p==='W');
   const cur=(location.hash.slice(1)||'home').split('-')[0];
   const map={season:'seasons',school:'schools',player:'players',final:'champions',coach:'coaches'};
@@ -905,7 +905,7 @@ function nav(){document.body.classList.toggle('wprog',S.p==='W');
 function navGroups(){
   const has=k=>VIEWS.some(v=>v[0]===k);
   const G=[{label:'Home',items:[['home','Home']]},
-    {label:'History',items:[...(hofOn()?[['hof','Hall of Fame']]:[]),['seasons','Seasons'],['champions','Champions'],['awards','Awards']]},
+    {label:'History',items:[...(hofOn()?[['hof','Hall of Fame']]:[]),['seasons','Seasons'],['champions','Champions'],...(S.core&&S.core.seeds?[['tourney','Tournament']]:[]),['awards','Awards']]},
     {label:'Teams',items:[['schools','Schools'],...(has('coaches')?[['coaches','Coaches']]:[]),['h2h','Head-to-Head'],['streaks','Streaks']]},
     {label:'Players',items:[['players','Players'],['records','Records'],['last','The Last Time'],...(CFG.kiosk?[['trivia','Trivia']]:[])]}];
   if(!PUB&&!CFG.kiosk)G.push({label:'Tools',tools:1,items:[['notes','Game notes'],['ask','Ask'],['data','Data desk']]});
@@ -955,6 +955,7 @@ async function route(){
     else if(v==='data'&&!PUB)html=await vData();
     else if(v==='streaks')html=await vStreaks();
     else if(v==='last')html=await vLast();
+    else if(v==='tourney')html=await vTourney();
     else if(v==='hof')html=await vHOF(h.slice(4));
     else if(v==='trivia')html=await vTrivia();
     else html=await vHome();
@@ -2276,6 +2277,92 @@ function streakRuns(p,kind,scope){
   }
   return runs.sort((a,b)=>b.n-a.n||gKey(b.to).localeCompare(gKey(a.to)))}
 const plus=r=>(r.open?`<span title="May be longer: it touches a season or game the archive can't fully check">+</span>`:'')+(r.unv?`<span title="The standings on file have no overall record to check this season's log against">*</span>`:'');
+/* ================================================================ TOURNAMENT BREAKDOWNS (Dec. 22, 2026): overtime games, upsets, records by seed */
+const isMini=g=>/mini/i.test(g.ot||'');
+const TB_RD={'First Round':1,'Quarterfinals':2,'Semifinals':3,'Third Place':3.5,'Championship':4};
+const TB_SPAN={M:[['','All years'],['12','12 teams, since 2002-03',2002,2099],['10','10 teams, 1989-90 to 2001-02',1989,2001],['8','8 teams, 1961-62 to 1988-89',1900,1988]],
+  W:[['','All years with seeds'],['12','12 teams, since 2023-24',2023,2099],['8','8 teams, 1992-93 to 2022-23',1992,2022]]};
+function tbData(p){
+  S.tb=S.tb||{};if(S.tb[p])return S.tb[p];
+  const C=S.core,seed=new Map(),basis=new Map();
+  if(C.seeds)for(const r of objs(C.seeds)){if(r.p!==p)continue;seed.set(r.season+'|'+r.sid,r.seed);if(!/^Conference standings/.test(r.src||''))basis.set(r.season,1)}
+  const games=C.ALL.post.filter(g=>g.p===p&&g.comp==='ECAC Tournament'&&g.as!=null&&g.bs!=null).map(g=>{
+    const flip=g.bs>g.as;return {season:g.season,round:g.round,rd:TB_RD[g.round]||0,ot:otC(g.ot),mini:isMini(g),tie:g.as===g.bs,
+      w:flip?g.bid:g.aid,wr:flip?g.braw:g.araw,ws:Math.max(g.as,g.bs),l:flip?g.aid:g.bid,lr:flip?g.araw:g.braw,ls:Math.min(g.as,g.bs)}});
+  for(const g of games){g.sw=seed.get(g.season+'|'+g.w);g.sl=seed.get(g.season+'|'+g.l)}
+  const by=new Map();
+  for(const g of games){const k=[g.season,g.round,...[g.w||g.wr,g.l||g.lr].sort()].join('|');if(!by.has(k))by.set(k,[]);by.get(k).push(g)}
+  const series=[];
+  for(const gs of by.values()){const a=gs[0],n=new Map();for(const g of gs)if(!g.tie){const k=g.w||g.wr;n.set(k,(n.get(k)||0)+1)}
+    const o=[...n].sort((x,y)=>y[1]-x[1]);if(!o.length||(o[1]&&o[1][1]===o[0][1]))continue;
+    const g=gs.find(x=>!x.tie&&(x.w||x.wr)===o[0][0]);
+    series.push({season:a.season,round:a.round,rd:a.rd,gs,w:g.w,wr:g.wr,l:g.l,lr:g.lr,sw:g.sw,sl:g.sl,gap:g.sw&&g.sl?g.sw-g.sl:null})}
+  return S.tb[p]={seed,basis,games,series,seasons:[...new Set(games.map(g=>g.season))].sort()}}
+const sdNo=n=>n?`<span class="muted small">No. ${n}</span> `:'';
+const otLbl=g=>(g.ot>1?g.ot+'OT':g.ot?'OT':'')+(g.mini?(g.ot?', mini-game':'mini-game'):'');
+const rdCell=(r,p)=>r.round==='Championship'?`<a href="#final-${p.toLowerCase()}-${r.season}">Championship</a>`:esc(r.round);
+const tbSeas=(p)=>({h:'Season',cls:'nw',f:r=>seasonLink(r.season,p),s:r=>ss(r.season)});
+async function vTourney(){
+  const p=S.p,D=tbData(p),tab=S.tbTab||'ot';
+  const tabs=[['ot','Overtime games'],['up','Biggest upsets'],['seed','Records by seed']];
+  return `<div class="stack"><div><div class="eyebrow">${PN[p]}</div><h1>Tournament breakdowns</h1><p class="lede">Every overtime game, the biggest upsets and how each seed has done in the ECAC Hockey tournament, ${esc(D.seasons[0])} to ${esc(D.seasons[D.seasons.length-1])}.</p></div>
+   <div class="seg" role="group" aria-label="Tournament page">${tabs.map(([k,l])=>`<button data-tbtab="${k}" aria-pressed="${tab===k}">${l}</button>`).join('')}</div>
+   ${tab==='up'?tbUpsets(p,D):tab==='seed'?tbSeeds(p,D):tbOvertime(p,D)}</div>`+deferred(async()=>{
+    const again=()=>{ROUTE_KEEP_SCROLL=true;route()};
+    document.querySelectorAll('[data-tbtab]').forEach(b=>b.onclick=()=>{S.tbTab=b.dataset.tbtab;again()});
+    document.querySelectorAll('[data-tbk]').forEach(b=>b.onclick=()=>{S.tbKind=b.dataset.tbk;again()});
+    document.querySelectorAll('[data-tbr]').forEach(b=>b.onclick=()=>{S.tbRound=b.dataset.tbr;again()});
+    const s=$('#tbsch');if(s)s.onchange=e=>{S.tbSch=S.tbSch||{};S.tbSch[p]=e.target.value;again()};
+    const x=$('#tbspan');if(x)x.onchange=e=>{S.tbSpan=S.tbSpan||{};S.tbSpan[p]=e.target.value;again()}})}
+function tbOvertime(p,D){
+  const kind=S.tbKind||'all',sch=(S.tbSch||{})[p]||'',ot=D.games.filter(g=>g.ot>0),mx=Math.max(...ot.map(g=>g.ot));
+  const ids=[...new Set(ot.flatMap(g=>[g.w,g.l]))].filter(Boolean).sort((a,b)=>SN(a).localeCompare(SN(b)));
+  const rows=ot.filter(g=>(!sch||g.w===+sch||g.l===+sch)&&(kind==='all'||(kind==='multi'?g.ot>1:g.round==='Championship')))
+    .sort((a,b)=>b.ot-a.ot||ss(b.season)-ss(a.season)||b.rd-a.rd);
+  const rec=ids.map(id=>{const a=ot.filter(g=>g.w===id||g.l===id),r={id,n:a.length,w:0,l:0,t:0,m:0,f:0};
+    for(const g of a){if(g.tie)r.t++;else if(g.w===id)r.w++;else r.l++;if(g.ot>1)r.m++;if(g.round==='Championship')r.f++}return r}).sort((a,b)=>b.n-a.n||b.w-a.w);
+  const fin=ot.filter(g=>g.round==='Championship').length,ties=ot.filter(g=>g.tie).length,oth=D.games.filter(g=>g.tie&&!g.ot).length;
+  return `<div class="tiles"><div class="tile"><b>${ot.length}</b><span>Overtime games</span></div><div class="tile"><b>${ot.filter(g=>g.ot>1).length}</b><span>Two or more overtimes</span></div>
+    <div class="tile"><b>${fin}</b><span>Titles won in overtime</span></div><div class="tile"><b>${mx}OT</b><span>Longest, ${ot.filter(g=>g.ot===mx).length===1?'once':ot.filter(g=>g.ot===mx).length+' times'}</span></div></div>
+   <div class="ctrls"><div class="seg" role="group" aria-label="Which games">${[['all','All'],['multi','Two or more overtimes'],['title','Title games']].map(([k,l])=>`<button data-tbk="${k}" aria-pressed="${kind===k}">${l}</button>`).join('')}</div>
+    <select id="tbsch" aria-label="School"><option value="">All schools</option>${ids.map(i=>`<option value="${i}" ${+sch===i?'selected':''}>${esc(SN(i))}</option>`).join('')}</select></div>
+   <div class="panel"><div class="ph"><h2>Overtime games, longest first</h2><span class="muted small">${rows.length} game${rows.length===1?'':'s'}</span></div>${table([{h:'OT',cls:'nw',s:r=>r.ot,f:r=>r.ot>1?`<strong>${esc(otLbl(r))}</strong>`:esc(otLbl(r))},tbSeas(p),
+      {h:'Winner',f:r=>sdNo(r.sw)+sLink(r.w,r.wr,p)},{h:'Score',cls:'nw',s:r=>r.ws-r.ls,f:r=>`${r.ws}–${r.ls}${r.tie?' tie':''}`},{h:'Loser',f:r=>sdNo(r.sl)+sLink(r.l,r.lr,p)},{h:'Round',f:r=>rdCell(r,p),s:r=>r.rd}],rows,{limit:60})}
+    <p class="note" style="margin-top:8px">${ties?`Includes ${ties} games that ended tied after overtime, when a series was decided on points or a third-place game was left tied. `:''}${oth?`${oth} other tied games have no overtime noted in the league's records, so they are left out. `:''}Checked against the league's season summaries, school game logs${p==='M'?' and College Hockey News':' and game reports'}. A few older games recorded only as OT may have gone longer.</p></div>
+   <div class="panel"><h2>Tournament overtime record by school</h2>${table([{h:'School',f:r=>sLink(r.id,'',p),v:r=>SN(r.id)},{h:'Games',k:'n',n:1},{h:'W',k:'w',n:1},{h:'L',k:'l',n:1},...(ties?[{h:'T',k:'t',n:1}]:[]),{h:'2+ OT',k:'m',n:1,title:'Games that went two or more overtimes'},{h:'Title games',k:'f',n:1}],rec)}</div>`}
+const tbScores=s=>s.gs.map(g=>{const own=g.tie||(g.w||g.wr)===(s.w||s.wr),x=own?`${g.ws}–${g.ls}`:`${g.ls}–${g.ws}`,o=otLbl(g);return esc(x+(o?` (${o})`:''))}).join(', ');
+const tbSeedNote=(p,D)=>{const st=[...new Set([...D.seed.keys()].map(k=>k.slice(0,7)))].filter(s=>!D.basis.has(s)).sort();
+  return `Seeds come from the published brackets and the league's season summaries${st.length?`. From ${esc(st[0])} on, they come from the final standings, checked against who played whom`:''}.${p==='W'?' The 1985, 1987, 1988 and 1989 tournaments have no published seeds.':''}`};
+function tbUpsets(p,D){
+  const rd=S.tbRound||'',all=D.series.filter(s=>s.gap>0&&s.round!=='Third Place');
+  const rows=all.filter(s=>!rd||s.round===rd).sort((a,b)=>b.gap-a.gap||b.sw-a.sw||b.rd-a.rd||ss(b.season)-ss(a.season)),cut=rows.length>40?rows[39].gap:0;
+  const rated=D.series.filter(s=>s.gap!=null&&s.round!=='Third Place'),big=Math.max(...all.map(s=>s.gap));
+  const fins=D.series.filter(s=>s.round==='Championship'&&s.sw),lowW=[...fins].sort((a,b)=>b.sw-a.sw||ss(b.season)-ss(a.season)).filter(s=>s.sw>=4);
+  const top1=D.series.filter(s=>s.sl===1&&s.round!=='Third Place'&&s.sw).sort((a,b)=>ss(b.season)-ss(a.season)||b.rd-a.rd);
+  const cols=[{h:'Seeds',n:1,s:s=>s.gap,f:s=>`<strong>+${s.gap}</strong>`,title:'How many places lower the winner was seeded'},tbSeas(p),{h:'Winner',f:s=>sdNo(s.sw)+sLink(s.w,s.wr,p),s:s=>s.sw},{h:'Beat',f:s=>sdNo(s.sl)+sLink(s.l,s.lr,p),s:s=>s.sl},{h:'Scores',cls:'nw',f:tbScores},{h:'Round',f:s=>rdCell(s,p),s:s=>s.rd}];
+  return `<div class="tiles"><div class="tile"><b>${all.length}</b><span>Upsets in ${rated.length} matchups</span></div><div class="tile"><b>${Math.round(100*all.length/rated.length)}%</b><span>Won by the lower seed</span></div><div class="tile"><b>+${big}</b><span>Biggest seed gap overcome</span></div><div class="tile"><b>${top1.length}</b><span>Times the No. 1 seed was knocked out</span></div></div>
+   <div class="ctrls"><div class="seg" role="group" aria-label="Round">${[['','All rounds'],...Object.keys(TB_RD).filter(r=>r!=='Third Place'&&all.some(s=>s.round===r)).map(r=>[r,r==='Championship'?'Title games':r])].map(([k,l])=>`<button data-tbr="${k}" aria-pressed="${rd===k}">${l}</button>`).join('')}</div></div>
+   <div class="panel"><h2>Biggest upsets by seed</h2>${table(cols,rows,{limit:Math.max(25,rows.filter(s=>s.gap>=cut).length>60?40:rows.filter(s=>s.gap>=cut).length)})}
+    <p class="note" style="margin-top:8px">An upset is a matchup won by the lower seed, ranked by the gap between the two. A best-of-three or two-game series counts once, with scores from the winner's side. Third-place games are left out. ${tbSeedNote(p,D)}</p></div>
+   <div class="grid g2"><div class="panel"><h2>Lowest seeds to win the title</h2>${table([{h:'Seed',n:1,k:'sw'},tbSeas(p),{h:'Champion',f:s=>sLink(s.w,s.wr,p)},{h:'Final',f:s=>`<a href="#final-${p.toLowerCase()}-${s.season}">${tbScores(s)}</a> over ${sdNo(s.sl)}${sLink(s.l,s.lr,p)}`}],lowW)}</div>
+    <div class="panel"><h2>No. 1 seeds knocked out</h2>${table([tbSeas(p),{h:'No. 1 seed',f:s=>sLink(s.l,s.lr,p)},{h:'Round',f:s=>rdCell(s,p),s:s=>s.rd},{h:'Lost to',f:s=>sdNo(s.sw)+sLink(s.w,s.wr,p),s:s=>s.sw}],top1,{limit:15})}</div></div>`}
+function tbSeeds(p,D){
+  const k=(S.tbSpan||{})[p]||'',sp=TB_SPAN[p].find(x=>x[0]===k)||TB_SPAN[p][0],ok=se=>!sp[2]||(ss(se)>=sp[2]&&ss(se)<=sp[3]);
+  const R=new Map(),get=n=>{if(!R.has(n))R.set(n,{n,yrs:0,w:0,l:0,t:0,sw:0,sl:0,sf:0,f:0,c:0,last:null});return R.get(n)};
+  for(const [key,n] of D.seed){if(ok(key.slice(0,7)))get(n).yrs++}
+  for(const g of D.games){if(!ok(g.season)||g.mini)continue;if(g.sw){const r=get(g.sw);g.tie?r.t++:r.w++}if(g.sl){const r=get(g.sl);g.tie?r.t++:r.l++}}
+  const sf=new Set();
+  for(const s of D.series){if(!ok(s.season))continue;if(s.round!=='Third Place'){if(s.sw)get(s.sw).sw++;if(s.sl)get(s.sl).sl++}
+    if(s.round==='Championship'){if(s.sw){const r=get(s.sw);r.f++;r.c++;if(!r.last||ss(s.season)>ss(r.last.season))r.last=s}if(s.sl)get(s.sl).f++}}
+  for(const g of D.games)if(ok(g.season)&&g.round==='Semifinals')for(const [i,n] of [[g.w,g.sw],[g.l,g.sl]])if(n&&!sf.has(g.season+'|'+i)){sf.add(g.season+'|'+i);get(n).sf++}
+  const rows=[...R.values()].sort((a,b)=>a.n-b.n),pct=r=>{const g=r.w+r.l+r.t;return g?(r.w+r.t/2)/g:null};
+  const mu=new Map();for(const s of D.series){if(!ok(s.season)||s.gap==null||s.round==='Third Place')continue;const a=Math.min(s.sw,s.sl),b=Math.max(s.sw,s.sl),q=a+'|'+b;if(!mu.has(q))mu.set(q,{a,b,n:0,h:0,u:null});const m=mu.get(q);m.n++;if(s.sw===a)m.h++;else if(!m.u||ss(s.season)>ss(m.u.season))m.u=s}
+  const mr=[...mu.values()].sort((x,y)=>x.a-y.a||x.b-y.b);
+  return `<div class="ctrls"><label class="muted small" for="tbspan">Years</label><select id="tbspan">${TB_SPAN[p].map(x=>`<option value="${x[0]}" ${x[0]===k?'selected':''}>${esc(x[1])}</option>`).join('')}</select></div>
+   <div class="panel"><h2>How each seed has done</h2>${table([{h:'Seed',n:1,s:r=>r.n,f:r=>`<strong>${r.n}</strong>`},{h:'Years',k:'yrs',n:1,title:'Tournaments with a team in this seed'},{h:'W-L-T',n:1,cls:'nw',s:r=>r.w,f:r=>`${r.w}-${r.l}-${r.t}`,title:'Games, mini-games not counted'},{h:'Pct',n:1,s:r=>pct(r)==null?-1:pct(r),f:r=>pct(r)==null?'–':pct(r).toFixed(3).replace(/^0/,'')},
+      {h:'Matchups',n:1,cls:'nw',s:r=>r.sw,f:r=>`${r.sw}-${r.sl}`,title:'Series and single games won and lost'},{h:'Semifinals',k:'sf',n:1},{h:'Finals',k:'f',n:1},{h:'Titles',n:1,s:r=>r.c,f:r=>r.c?`<strong>${r.c}</strong>`:'0'},{h:'Last title',s:r=>r.last?ss(r.last.season):0,f:r=>r.last?`<a href="#final-${p.toLowerCase()}-${r.last.season}">${ss(r.last.season)+1}</a> ${sLink(r.last.w,r.last.wr,p)}`:'<span class="muted">None</span>'}],rows)}
+    <p class="note" style="margin-top:8px">Matchups count a best-of-three or two-game series once. The W-L-T column counts every game, third-place games included${p==='M'?'; mini-games that broke a tied series count toward the matchup only':''}. ${p==='M'?'Top seeds have had a first-round bye in most seasons since 1989-90, and in 2020 only the first round was played. ':'Since 2023-24 the top four seeds have had a first-round bye. '}${tbSeedNote(p,D)}</p></div>
+   <div class="panel"><h2>Seed against seed</h2>${table([{h:'Matchup',cls:'nw',s:r=>r.a*100+r.b,f:r=>`No. ${r.a} vs. No. ${r.b}`},{h:'Times',k:'n',n:1},{h:'Higher seed won',n:1,k:'h'},{h:'Lower seed won',n:1,v:r=>r.n-r.h},{h:'Last upset',s:r=>r.u?ss(r.u.season):0,f:r=>r.u?`${seasonLink(r.u.season,p)}, ${sLink(r.u.w,r.u.wr,p)} over ${sLink(r.u.l,r.u.lr,p)}`:'<span class="muted">Never</span>'}],mr,{limit:30})}</div>`}
 async function vStreaks(){
   await needGames();const p=S.p,tab=S.stTab||'long';
   const tabs=[['long','Longest streaks'],['now','Active streaks'],['drought','Title droughts'],['last','Last win vs. each school']];
