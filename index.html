@@ -97,6 +97,7 @@ h2{font-size:19px;color:var(--ink)}
 h3{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
 .eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:700}
 .lede{color:var(--muted);max-width:68ch;margin:6px 0 0}
+.recap p{max-width:76ch;margin:10px 0 0;line-height:1.55}
 .stack{display:flex;flex-direction:column;gap:24px}
 .phead{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
 .grid{display:grid;gap:16px}
@@ -1086,11 +1087,128 @@ function vSeasons(){
     const f=C.fin.find(x=>x.p===p&&x.season===se);const r=C.reg.find(x=>x.p===p&&x.season===se);
     const n=C.st.filter(x=>x.p===p&&x.season===se).length;
     return {se,f,r,n}});
-  return `<div class="stack"><div><div class="eyebrow">${PN[p]}</div><h1>Seasons</h1><p class="lede">Pick a season for its standings, champions, playoff results, award winners and statistical leaders.</p></div>
+  return `<div class="stack"><div><div class="eyebrow">${PN[p]}</div><h1>Seasons</h1><p class="lede">Pick a season for a written recap, standings, champions, playoff results, award winners and statistical leaders.</p></div>
   <div class="panel">${table([{h:'Season',f:r=>seasonLink(r.se,p),v:r=>r.se},{h:'Teams',n:1,v:r=>r.n||''},
     {h:'Regular-season champion',v:r=>r.r?.raw||''},{h:'Tournament champion',f:r=>r.f?`<span class="champ">${sLink(r.f.cid,r.f.craw,p)}</span>`:'',v:r=>r.f?.craw||''},
     {h:'Final',f:r=>r.f?`${esc(r.f.score||'')} vs ${sLink(r.f.rid,r.f.rraw,p)}`:''}],rows)}</div></div>`;
 }
+/* ================================================================ SEASON RECAPS (Dec. 22, 2026)
+   A short written summary of each season, built in the browser from the same tables the season page shows, so it stays current with every update.
+   A sentence is left out when the archive doesn't hold what it needs. */
+const RC_NUM=['no','one','two','three','four','five','six','seven','eight','nine'];
+const RC_ORD=['','first','second','third','fourth','fifth','sixth','seventh','eighth','ninth','10th','11th','12th','13th','14th','15th','16th','17th','18th','19th','20th'];
+const RC_ST={NY:'N.Y.',MA:'Mass.',CT:'Conn.',NJ:'N.J.',RI:'R.I.',NH:'N.H.'};
+/* national championships before the NCAA held one for women (AWCHA), from both schools' game logs */
+const RC_AWCHA={'1997-98':'**New Hampshire** won the AWCHA national championship, beating Brown 4-1 in the final.','1998-99':'**Harvard** won the AWCHA national championship, beating New Hampshire 6-5 in the final.','1999-00':'Brown reached the final of the AWCHA national championship, losing to Minnesota 4-2.'};
+const rcN=n=>RC_NUM[n]||String(n);
+const rcAnd=a=>a.length<2?a.join(''):a.length===2?a.join(' and '):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+const rcCap=s=>s.replace(/^(\**)([a-z])/,(m,a,b)=>a+b.toUpperCase());
+const rcEnd=s=>/\.\**$/.test(s)?s:s+'.';
+const rcAhead=d=>d===1?'one point':d===.5?'half a point':d<1?d+' points':rcN(d)+' points';
+const rcOT=n=>!n?'':n===1?' in overtime':` in ${rcN(n)} overtimes`;
+const rcPoss=n=>/s$/.test(n)?n+"'":n+"'s";
+function rcAt(f){const c=String(f.loc||'').replace(/, ([A-Z]{2})$/,(m,x)=>', '+(RC_ST[x]||x));return f.venue&&c?` at ${f.venue} in ${c}`:f.venue?` at ${f.venue}`:c?` in ${c}`:''}
+function rcPeople(hs){return rcAnd(hs.map(h=>`${h.player} (${SN(h.sid)||h.sraw})`))}
+function rcLeader(L,cat){const l=L.filter(x=>x.cat===cat);if(!l.length)return null;const out=[];
+  for(const x of l){const n=x.player.split(' / '),s=String(x.sraw||'').split(' / ');n.forEach((q,i)=>out.push({name:q,school:n.length===1?(SN(x.sid)||x.sraw):s.length===n.length?s[i]:s[0]}))}
+  return {who:rcAnd(out.map(o=>`${o.name} (${o.school})`)),names:out.map(o=>o.name).join('|'),n:out.length,v:l[0].value}}
+function seasonRecap(p,se){
+  const C=S.core,A=C.ALL,P=[],mem=new Set(),W=p==='W',y=ss(se);
+  const st=A.st.filter(r=>r.p===p&&r.season===se);st.forEach(r=>mem.add(r.sid));
+  const f=A.fin.find(x=>x.p===p&&x.season===se),reg=A.reg.find(x=>x.p===p&&x.season===se);
+  const ch=A.rcs.filter(x=>x[0]===p&&x[1]===se).map(x=>x[2]);
+  const hon=A.hon.filter(h=>h.p===p&&h.season===se),yr=a=>hon.filter(h=>h.cat==='Yearly Award'&&a.test(h.award)&&h.player&&!/cancel/i.test(h.player));
+  const gp=r=>(r.cw||0)+(r.cl||0)+(r.ct||0),lr=r=>rec(r.cw,r.cl,r.ct||0),pt=n=>`${n} point${n===1?'':'s'}`;
+  const by=st.filter(r=>r.pts!=null&&r.cw!=null).sort((a,b)=>b.pts-a.pts||(a.rk||99)-(b.rk||99));
+  const now=se===A.seasons[p][0]&&!f&&!reg;
+  /* regular season */
+  if(now&&by.length>1&&by[0].pts>0){
+    const top=by.filter(r=>r.pts===by[0].pts),nx=by.filter(r=>r.pts===(by[top.length]||{}).pts);
+    P.push(top.length>1?`The season is in progress. ${rcAnd(top.map(r=>`**${SN(r.sid)}** (${lr(r)})`))} share first place with ${pt(top[0].pts)}.`
+      :`The season is in progress. **${SN(top[0].sid)}** leads the league at ${lr(top[0])} with ${pt(top[0].pts)}, ${rcAhead(top[0].pts-nx[0].pts)} ahead of ${rcAnd(nx.map(r=>`${SN(r.sid)} (${lr(r)})`))}.`);
+  }else if(reg&&ch.length){
+    const cr=ch.map(i=>st.find(r=>r.sid===i)).filter(r=>r&&r.cw!=null),cup=!W&&reg.era==='Yes'?' and the Cleary Cup':'';
+    if(ch.length>1){
+      const eq=cr.length===ch.length&&cr.every(r=>r.pts===cr[0].pts);
+      P.push(`${rcAnd((cr.length===ch.length?cr:[]).map(r=>`**${SN(r.sid)}** (${lr(r)})`))||reg.raw} shared the regular-season title${cup}${eq?` with ${pt(cr[0].pts)} each`:''}.`);
+    }else if(cr.length){
+      const c=cr[0],rest=by.filter(r=>r.sid!==c.sid),nx=rest.filter(r=>r.pts===(rest[0]||{}).pts),even=nx.length&&(W||y>=1984)&&nx.every(r=>gp(r)===gp(c)),d=nx.length?c.pts-nx[0].pts:0;
+      let s=`**${SN(c.sid)}** won the regular-season title${cup}, going ${c.cl?'':c.ct?'unbeaten at ':'a perfect '}${lr(c)} in league play`;
+      if(even&&d>0)s+=` with ${pt(c.pts)}, ${rcAhead(d)} ahead of ${rcAnd(nx.map(r=>SN(r.sid)))}`;
+      else if(even&&d===0)s+=` with ${pt(c.pts)}; ${rcAnd(nx.map(r=>`${SN(r.sid)} (${lr(r)})`))} had the same total`;
+      P.push(s+'.'+(c.w!=null&&(c.w!==c.cw||c.l!==c.cl)?` ${SN(c.sid)} finished ${rec(c.w,c.l,c.t||0)} overall.`:''));
+    }else P.push(`**${reg.raw}** won the regular-season title${cup}.`);
+  }
+  if(st.length===4&&y===2020)P.push(`Only four teams (${rcAnd(st.map(r=>SN(r.sid)).sort())}) played the league schedule because of COVID-19.`);
+  /* ECAC tournament */
+  const tb=tbData(p),sd=i=>tb.seed.get(se+'|'+i),sN=i=>sd(i)?`No. ${sd(i)} seed `:'';
+  if(f&&!f.cid&&/cancel/i.test(f.craw||''))P.push('The ECAC tournament was called off after the first round because of COVID-19.');
+  else if(f){
+    const cn=SN(f.cid)||f.craw,rn=SN(f.rid)||f.rraw,m=String(f.score||'').match(/(\d+)\s*[–-]\s*(\d+)(.*)/);
+    const won=A.fin.filter(x=>x.p===p&&x.cid===f.cid&&x.year<=f.year).map(x=>x.year).sort((a,b)=>b-a),pv=won[1];
+    const run=(()=>{let k=1;while(won[k]===f.year-k)k++;return k})(),nth=won.length===1?'its first ECAC tournament title':run===won.length?`its ${RC_ORD[run]} straight ECAC tournament title`:pv===f.year-1?`its ${RC_ORD[won.length]||won.length+'th'} ECAC tournament title and ${RC_ORD[run]} in a row`:`its ${RC_ORD[won.length]||won.length+'th'} ECAC tournament title and first since ${pv}`;
+    const mop=yr(/M\.?O\.?P|Most Outstanding/i);
+    let s=`${sd(f.cid)?`${sN(f.cid)}`:''}**${cn}** won ${nth}, beating ${rn}${m?` ${m[1]}-${m[2]}${rcOT(otC(m[3]))}`:''} in the final${rcAt(f)}`;
+    s=rcEnd(s);
+    if(mop.length)s+=` ${rcPeople(mop)} ${mop.length>1?'were':'was'} the Most Outstanding Player.`;
+    P.push(s);
+    const RN={'First Round':'the first round','Quarterfinals':'the quarterfinals','Semifinals':'the semifinals','Third Place':'the third-place game','Championship':'the final'};
+    const ex=[],up=tb.series.filter(x=>x.season===se&&x.gap>=3&&x.round!=='Championship'&&x.round!=='Third Place').sort((a,b)=>b.gap-a.gap);
+    if(up.length){const u=up.filter(x=>x.gap===up[0].gap);ex.push(`The biggest upset${u.length>1?'s were':' was'} ${rcAnd(u.map(x=>`No. ${x.sw} ${SN(x.w)||x.wr} over No. ${x.sl} ${SN(x.l)||x.lr} in ${RN[x.round]||x.round.toLowerCase()}`))}.`)}
+    const lg=tb.games.filter(x=>x.season===se&&x.ot>=2&&x.round!=='Championship').sort((a,b)=>b.ot-a.ot);
+    if(lg.length&&!(otC(f.score)>=lg[0].ot)){const u=lg.filter(x=>x.ot===lg[0].ot);ex.push(`The longest game${u.length>1?'s':''} went ${rcN(lg[0].ot)} overtimes: ${rcAnd(u.map(x=>`${SN(x.w)||x.wr} ${x.ws}, ${SN(x.l)||x.lr} ${x.ls} in ${RN[x.round]||x.round.toLowerCase()}`))}.`)}
+    if(ex.length)P.push(ex.join(' '));
+  }
+  /* awards */
+  const aw=[],aws=[];for(const [lab,re] of [['Player of the Year',/^Player of the Year/],['Rookie of the Year',/^Rookie of the Year/],['Goaltender of the Year',/Goaltender of the Year/],['Coach of the Year',/^Coach of the Year/]]){const h=yr(re);if(!h.length)continue;const w=rcPeople(h),q=aws.find(x=>x.w===w);if(q)q.labs.push(lab);else aws.push({w,labs:[lab],n:h.length})}
+  for(const q of aws)aw.push(`${q.w} ${q.n>1?'shared':'was'} ${rcAnd(q.labs)}`);
+  if(aw.length)P.push(rcEnd(aw.join('; ')));
+  const nat=yr(W?/Kazmaier Award/:/^Hobey Baker Award/).filter(h=>mem.has(h.sid));
+  const nc=yr(/^National Coach/).filter(h=>mem.has(h.sid)),ns=[];
+  if(nat.length)ns.push(`${rcPeople(nat)} won the ${W?'Patty Kazmaier':'Hobey Baker'} Award as the national player of the year`);
+  if(nc.length)ns.push(`${rcPeople(nc)} was national coach of the year`);
+  if(ns.length)P.push(rcEnd(rcCap(ns.join(', and '))));
+  /* leaders */
+  const L=A.lead.filter(l=>l.p===p&&l.season===se),pl=rcLeader(L,'Points Champion'),go=rcLeader(L,'Goals Leader'),ga=y>=(W?2002:2001)?rcLeader(L,'GAA Leader'):null;
+  const lo=(W?['1988-89']:['1987-88','1988-89']).includes(se)?'In league games, ':'',sc=[];
+  if(pl&&!now){const same=go&&go.names===pl.names;
+    sc.push(`${pl.who} ${pl.n>1?'tied for the scoring lead':'led the league in scoring'} with ${pl.v} points${same?` and also led in goals with ${go.v}`:''}`);
+    if(go&&!same)sc.push(`${go.who} ${go.n>1?'tied for the lead in goals':'led in goals'} with ${go.v}`)}
+  if(ga&&!now&&!isNaN(+ga.v))sc.push(`${ga.who} had the best goals-against average, ${(+ga.v).toFixed(2)}`);
+  if(sc.length)P.push(rcEnd(lo+sc.join('; ')));
+  const aa=hon.filter(h=>h.cat==='All-American'&&mem.has(h.sid)&&/^(First|All-American)/.test(h.award||''));
+  if(aa.length)P.push(`${aa[0].award==='All-American'?'All-Americans':aa.length>1?'First-team All-Americans':'First-team All-American'}: ${rcEnd(rcPeople(aa))}`);
+  /* outside the league and the NCAA tournament */
+  const o=C.outside&&objs(C.outside).find(r=>r.p===p&&r.season===se);
+  if(o&&o.w+o.l+o.t>0)P.push(`ECAC teams ${now?'are':'went'} ${rec(o.w,o.l,o.t)} (${pct((o.w+o.t/2)/(o.w+o.l+o.t))}) against teams from outside the league.`);
+  if(y===2019)P.push('The NCAA tournament was cancelled because of COVID-19.');
+  if(W&&RC_AWCHA[se])P.push(RC_AWCHA[se]);
+  const nca=A.post.filter(g=>g.p===p&&g.season===se&&g.comp==='NCAA Tournament');
+  if(nca.length){
+    const id=n=>{for(const i of mem){const s=SN(i);if(s===n||(n==='Rensselaer'&&s==='RPI')||(/^Boston Univ/.test(n)&&s==='Boston University')||(n==='Boston U.'&&s==='Boston University'))return i}return null};
+    const R=new Map(),add=(i,a,b)=>{if(!i||!mem.has(i))return;const r=R.get(i)||{w:0,l:0,t:0,k:R.size};a>b?r.w++:a<b?r.l++:r.t++;R.set(i,r)};
+    for(const g of nca){
+      if(g.as!=null){add(g.aid,g.as,g.bs);add(g.bid,g.bs,g.as);continue}
+      const m=String(g.text).replace(/–/g,'-').match(/(.+?) def\. (.+?), (.+)$/);if(!m)continue;
+      for(const x of m[3].matchAll(/(\d+)-(\d+)/g)){add(id(m[1].trim()),+x[1],+x[2]);add(id(m[2].trim()),+x[2],+x[1])}}
+    const T=[...R].sort((a,b)=>b[1].w-a[1].w||a[1].l-b[1].l||SN(a[0]).localeCompare(SN(b[0])));
+    let s=T.length?`${rcCap(rcN(T.length))} ECAC team${T.length>1?'s':''} played in the NCAA tournament: ${rcAnd(T.map(([i,r])=>`${SN(i)} (${r.w}-${r.l}${r.t?'-'+r.t:''})`))}.`:'';
+    const F=nca.find(g=>/^Championship/.test(g.round)&&g.as!=null),sf=[...new Set(nca.filter(g=>/^(Semifinal|Frozen Four)/.test(g.round)).flatMap(g=>[g.aid,g.bid]).filter(i=>mem.has(i)))];
+    let fin=[];
+    if(F){const aw=F.as>F.bs,w=aw?F.aid:F.bid,l=aw?F.bid:F.aid,wr=aw?F.araw:F.braw,lr2=aw?F.braw:F.araw,sco=`${Math.max(F.as,F.bs)}-${Math.min(F.as,F.bs)}${rcOT(otC(F.ot))}`;
+      if(mem.has(w)){s+=` **${SN(w)}** won the national championship, beating ${SN(l)||lr2} ${sco} in the final.`;fin=[w,l]}
+      else if(mem.has(l)){s+=` ${SN(l)} reached the national championship game, losing to ${SN(w)||wr} ${sco}.`;fin=[l]}}
+    const sm=sf.filter(i=>!fin.includes(i));if(sm.length)s+=` ${rcAnd(sm.map(i=>SN(i)))} ${fin.length?'also ':''}reached the national semifinals.`;
+    if(s)P.push(s.trim());
+  }
+  return P}
+const recapTitle=(p,se)=>`${se} ECAC Hockey ${PN[p].toLowerCase()} season`;
+const recapText=(p,se,P)=>[recapTitle(p,se),...P.map(x=>x.replace(/\*\*/g,'')),'Source: ECAC Hockey Record Book'].join('\n\n');
+const recapHTML=P=>P.map(x=>`<p>${esc(x).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')}</p>`).join('');
+async function copyText(txt,html){
+  try{await navigator.clipboard.write([new ClipboardItem({'text/plain':new Blob([txt],{type:'text/plain'}),'text/html':new Blob([html],{type:'text/html'})})]);return true}catch(e){}
+  let done=false;const h=e=>{e.clipboardData.setData('text/plain',txt);e.clipboardData.setData('text/html',html);e.preventDefault();done=true};
+  document.addEventListener('copy',h);try{document.execCommand('copy')}catch(e){}document.removeEventListener('copy',h);return done}
 async function vSeason(se){
   const C=S.core,p=S.p;
   const st=C.st.filter(r=>r.p===p&&r.season===se).sort((a,b)=>(a.rk||99)-(b.rk||99)||(b.pts||0)-(a.pts||0));
@@ -1119,6 +1237,7 @@ async function vSeason(se){
     const g=grp(hs,h=>h.award||cat);
     return `<div class="panel"><h2>${cat}${cat.endsWith('American')?'s':' Team'}</h2>${[...g].map(([k,v])=>`${g.size>1||k!==cat?`<h3 style="margin-top:8px">${esc(k)}</h3>`:''}${table([{h:'Pos',k:'pos'},{h:'Player',f:x=>pLink(x.pid,x.player)+(x.extra==='MVP'?' <span class="pill red">MVP</span>':'')},{h:'School',f:x=>sLink(x.sid,x.sraw,p)}],v,{nosort:1})}`).join('')}</div>`}).join('');
   const ldrRows=lead.map(l=>({...l}));
+  const rcp=seasonRecap(p,se);
   let findings='';
   if(S.admin){const A=await needAudit();const fs=objs(A.findings).filter(x=>x.p===p&&x.season===se&&x.sev!=='detail');
     findings=fs.length?`<div class="panel adm"><h2>Data flags for ${se}</h2>${table([{h:'Severity',f:x=>`<span class="pill sev sev-${x.sev}">${x.sev}</span>`},{h:'School',k:'school'},{h:'Issue',k:'cat'},{h:'Detail',k:'detail'}],fs)}</div>`:''}
@@ -1133,6 +1252,7 @@ async function vSeason(se){
      <div class="tile"><b style="font-size:20px">${f?esc(f.venue||f.loc||'—'):'—'}</b><span>${f&&f.venue&&f.loc?esc(f.loc):'Championship site'}</span></div>
    </div>
    ${r&&r.notes||f&&f.notes?`<p class="note">${esc([r&&r.notes,f&&f.notes].filter(Boolean).join(' · '))}</p>`:''}
+   ${rcp.length?`<div class="panel recap"><div class="ph"><h2>Season recap</h2><button class="btn" id="rccopy">Copy recap</button></div>${recapHTML(rcp)}</div>`:''}
    ${findings}
    <div class="panel"><div class="ph"><h2>Standings</h2><span class="muted small"><span class="dot"></span>regular-season champion · conference record left, overall right</span></div>
      ${st.length?table(cols,st):'<p class="muted">No standings archived for this season.</p>'}</div>
@@ -1143,7 +1263,8 @@ async function vSeason(se){
    ${ts.length?`<div class="panel"><h2>Team statistics</h2><p class="note">League games only.</p>${(()=>{const ks=Object.keys(JSON.parse(ts[0].data)).filter(k=>k!=='Season'&&k!=='Team');return table([{h:'Team',f:x=>sLink(x.sid,x.sraw,p)},...ks.map(k=>({h:k,n:1,v:x=>JSON.parse(x.data)[k]}))],ts)})()}</div>`:''}
    ${poll.length?`<div class="panel"><h2>Preseason poll</h2>${table([{h:'#',k:'rank',n:1},{h:'Team',f:x=>sLink(x.sid,x.sraw,p)},{h:'Points / votes',k:'votes'}],poll,{nosort:1})}</div>`:''}
    ${staff.length?`<div class="panel"><h2>League office</h2>${table([{h:'Name',k:'name'},{h:'Title',k:'title'}],staff,{nosort:1})}</div>`:''}
-  </div>`+deferred(async()=>{const s=$('#sesel');if(s)s.onchange=()=>location.hash=`season-${p.toLowerCase()}-${s.value}`});
+  </div>`+deferred(async()=>{const s=$('#sesel');if(s)s.onchange=()=>location.hash=`season-${p.toLowerCase()}-${s.value}`;
+    const b=$('#rccopy');if(b)b.onclick=async()=>{const ok=await copyText(recapText(p,se,rcp),`<h3>${esc(recapTitle(p,se))}</h3>${recapHTML(rcp)}<p>Source: ECAC Hockey Record Book</p>`);b.textContent=ok?'Copied':'Copy is blocked here';setTimeout(()=>{b.textContent='Copy recap'},2000)}});
 }
 
 /* ================================================================ CHAMPIONS */
