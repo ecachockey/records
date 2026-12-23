@@ -526,8 +526,7 @@ const ERAS={M:[
   {g:'s',k:'s1984',a:1984,b:2099,n:'The Cleary Cup era',d:'Every season since the Cleary Cup was first awarded in 1984-85'},
   {g:'l',k:'1961',a:1961,b:1963,n:'Founding years',d:'The first three seasons, with small colleges in the league'},
   {g:'l',k:'1964',a:1964,b:1983,n:'Early Division I years',d:'With BC, BU, Northeastern, Providence and New Hampshire; Penn 1966-67 to 1977-78, Army through 1972-73, Vermont from 1974-75, Maine from 1979-80'},
-  {g:'l',k:'1984',a:1984,b:1990,n:'The Army and Vermont years',d:'Twelve schools, with Army and Vermont in the league'},
-  {g:'l',k:'1991',a:1991,b:2004,n:'The Union and Vermont years',d:'Union joins in 1991-92, with Vermont in the league'},
+  {g:'l',k:'1984',a:1984,b:2004,n:'Early Cleary Cup years',d:'Twelve schools each season; Union joins in 1991-92'},
   {g:'l',k:'2005',a:2005,b:2099,n:"Today's 12",d:'Quinnipiac joins in 2005-06 to complete the current lineup'}],
  W:[
   {g:'s',k:'s2001',a:2001,b:2099,n:'Since expansion began',d:'Every season since 2001-02'},
@@ -900,7 +899,7 @@ function nav(){document.body.classList.toggle('wprog',S.p==='W');
   $('#pm').setAttribute('aria-pressed',S.p==='M');$('#pw').setAttribute('aria-pressed',S.p==='W');
   const es=$('#era');if(es&&S.core){const cur=S.lgEra[S.p]||'';
     {const op=e=>`<option value="${e.k}" ${cur===e.k?'selected':''}>${esc(eraLabel(S.p,e))}</option>`;
-    es.innerHTML=`<option value="">All-time</option><optgroup label="Spans (through today)">${ERAS[S.p].filter(e=>e.g==='s').map(op).join('')}</optgroup><optgroup label="Lineups (same set of schools)">${ERAS[S.p].filter(e=>e.g!=='s').map(op).join('')}</optgroup>`;}
+    es.innerHTML=`<option value="">All-time</option><optgroup label="Spans (through today)">${ERAS[S.p].filter(e=>e.g==='s').map(op).join('')}</optgroup><optgroup label="League lineups">${ERAS[S.p].filter(e=>e.g!=='s').map(op).join('')}</optgroup>`;}
     _covlink();es.value=ERA_VIEW?cur:'';es.classList.toggle('on',!!cur&&ERA_VIEW);es.disabled=!ERA_VIEW;es.title=ERA_VIEW?'Filter the league pages to one era of ECAC membership':'This page always shows its full history'}
 }
 function navGroups(){
@@ -2620,7 +2619,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-tt]'
 (async function(){
   S.admin=!PUB&&store('ecac-admin')==='1';$('#admin').checked=S.admin;if(PUB)$('#admin').closest('label').remove();document.body.classList.toggle('admin',S.admin);
   const sp=store('ecac-p');if(sp==='M'||sp==='W')S.p=sp;
-  for(const pp of ['M','W']){const k=store('ecac-era-'+pp);if(k)S.lgEra[pp]=k}
+  for(const pp of ['M','W']){let k=store('ecac-era-'+pp);if(k==='1991')k='1984';if(k)S.lgEra[pp]=k}
   try{S.core=await getJSON('data/core.json');prep();C_IDS=new Set([...S.core.sch.values()].filter(s=>s.status==='current').map(s=>s.id));
     try{const h=await getJSON('data/hof.json');const vis=CFG.hallOfFame;
       h.sections=(h.sections||[]).filter(s=>vis==='visible'||(vis!=='hidden'&&s.visibility==='visible'));S.hof=h}catch(e){S.hof=null}
