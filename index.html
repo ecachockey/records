@@ -883,10 +883,10 @@ function closeKeys(){const k=$('#keys');if(k)k.hidden=true;document.body.classLi
 /* ================================================================ routing */
 /* public copy (make_hostable.py sets window.ECAC_PUBLIC): no Ask page, no Data desk, no source/flag switch (Nick, Nov. 28, 2026) */
 const PUB=!!window.ECAC_PUBLIC;
-const VIEWS=[['home','Home'],['seasons','Seasons'],['champions','Champions'],['tourney','Tournament'],['schools','Schools'],['coaches','Coaches'],['players','Players'],['records','Records'],['awards','Awards'],['h2h','Head-to-Head'],['streaks','Streaks'],['last','The Last Time'],['notes','Game notes'],['ask','Ask']].filter(v=>!(PUB&&(v[0]==='ask'||v[0]==='notes')));
+const VIEWS=[['home','Home'],['seasons','Seasons'],['champions','Champions'],['tourney','Tournament'],['schools','Schools'],['coaches','Coaches'],['players','Players'],['records','Records'],['awards','Awards'],['h2h','Head-to-Head'],['streaks','Streaks'],['last','The Last Time'],['nhl','NHL'],['pwhl','PWHL'],['notes','Game notes'],['ask','Ask']].filter(v=>!(PUB&&(v[0]==='ask'||v[0]==='notes')));
 function nav(){document.body.classList.toggle('wprog',S.p==='W');
   const cur=(location.hash.slice(1)||'home').split('-')[0];
-  const map={season:'seasons',school:'schools',player:'players',final:'champions',coach:'coaches'};
+  const map={[S.p==='W'?'nhl':'pwhl']:S.p==='W'?'pwhl':'nhl',season:'seasons',school:'schools',player:'players',final:'champions',coach:'coaches'};
   const on=map[cur]||cur;
   // Grouped menu (Dec. 8, 2026): five headings, and a second row with the pages under the open heading.
   // Trivia stays in kiosk mode only; Tools (Game notes, Ask, Data desk) never shows in the public copy.
@@ -908,6 +908,7 @@ function navGroups(){
     {label:'History',items:[...(hofOn()?[['hof','Hall of Fame']]:[]),['seasons','Seasons'],['champions','Champions'],...(S.core&&S.core.seeds?[['tourney','Tournament']]:[]),['awards','Awards']]},
     {label:'Teams',items:[['schools','Schools'],...(has('coaches')?[['coaches','Coaches']]:[]),['h2h','Head-to-Head'],['streaks','Streaks']]},
     {label:'Players',items:[['players','Players'],['records','Records'],['last','The Last Time'],...(CFG.kiosk?[['trivia','Trivia']]:[])]}];
+  if(!CFG.kiosk)G.push({label:'Alumni',items:[S.p==='W'?['pwhl','PWHL']:['nhl','NHL']]});
   if(!PUB&&!CFG.kiosk)G.push({label:'Tools',tools:1,items:[['notes','Game notes'],['ask','Ask'],['data','Data desk']]});
   return G}
 function _covlink(){const cl=$('#covlink');if(cl)cl.href='#coverage-'+S.p.toLowerCase()}
@@ -955,6 +956,7 @@ async function route(){
     else if(v==='data'&&!PUB)html=await vData();
     else if(v==='streaks')html=await vStreaks();
     else if(v==='last')html=await vLast();
+    else if(v==='nhl'||v==='pwhl'){const w=(S.p==='W'?'pwhl-w':'nhl-m');if(h!==w)history.replaceState(null,'','#'+w);html=await vPro()}
     else if(v==='tourney')html=await vTourney();
     else if(v==='hof')html=await vHOF(h.slice(4));
     else if(v==='trivia')html=await vTrivia();
@@ -1689,7 +1691,75 @@ async function vPlayer(id){
        [...gk,{season:'Career',gp:g.has.gp?g.gp:null,min:g.has.min?g.min:null,ga:g.has.ga?g.ga:null,sv:g.has.sv?g.sv:null,svp:g.svp,gaa:g.gaa,w:g.has.w?g.w:null,l:g.has.l?g.l:null,t:g.has.t?g.t:null,so:g.has.so?g.so:null}],{nosort:1,rowClass:r=>r.season==='Career'?'tot':''})}${g.incomplete&&g.incomplete.length?`<p class="note" style="margin-top:8px">Career ${g.incomplete.map(k=>({min:'minutes',ga:'goals against',sv:'saves',w:'record',so:'shutouts'})[k]).join(', ')}${g.incomplete.includes('ga')||g.incomplete.includes('min')||g.incomplete.includes('sv')?' (and the averages built from them)':''} left blank: at least one season is missing ${g.incomplete.length>1?'those numbers':'that number'}, so a career figure wouldn't be accurate.</p>`:''}</div>`:''}
    ${!sk.length&&!gk.length?`<div class="panel"><h2>Roster history</h2>${table([{h:'Season',f:r=>seasonLink(r.season,p),v:r=>r.season},{h:'#',k:'num'},{h:'Pos',k:'pos'},{h:'Yr',k:'yr'}],x.ro,{nosort:1})}<p class="note" style="margin-top:8px">No individual statistics are archived for these seasons.</p></div>`:''}
    ${same.length?`<p class="note">Also in the archive under the same name: ${same.map(o=>`${pLink(o.id,o.name)} (${esc(SN(o.sid))}, ${o.first})`).join('; ')}.</p>`:''}
+   ${await proPanel(id)}
   </div>`;
+}
+
+/* ================================================================ NHL AND PWHL ALUMNI (Dec. 22, 2026)
+   data/pro.json comes from "ECAC Pro Hockey Alumni.xlsx" by way of export_web.py. Men's program = NHL, women's = PWHL. */
+async function needPro(){if(!S.pro){const D=await optJSON('data/pro.json');S.pro=D&&D.NHL&&D.PWHL?D:{none:1,set:{},NHL:[],PWHL:[]};S.proPid=new Map();for(const k of ['NHL','PWHL'])for(const x of S.pro[k])for(const s of x.sch)if(s[2])S.proPid.set(s[2],[k,x])}return S.pro}
+const proDate=d=>/^\d{4}-\d\d-\d\d$/.test(d||'')?new Date(d+'T12:00:00').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}):d||'';
+const proSpan=x=>x.first===x.last?x.first:`${x.first} to ${x.last}`;
+/* "1982-83 to 1984-85" -> "1982-85", "1998-99 to 2001-02" -> "1998-2002" */
+const proYrs=t=>String(t||'').replace(/(\d{4})-\d\d to (\d{4})-\d\d/g,(m,a,b)=>{const e=+b+1;return a+'-'+(a.slice(0,2)===String(e).slice(0,2)?String(e).slice(2):e)});
+const proWho=x=>{const s=[...x.sch].reverse().find(q=>q[2]);return s?pLink(s[2],x.name):esc(x.name)};
+const proSch=(x,p)=>x.sch.map(s=>sLink(s[0],'',p)).join(' / ');
+async function vPro(){
+  const p=S.p,lg=p==='W'?'PWHL':'NHL',nhl=lg==='NHL';const D=await needPro();const C=S.core;const all=D[lg];
+  if(D.none)return '<div class="panel"><p class="muted">The alumni list could not be loaded.</p></div>';
+  const kind=S.prokind==='g'?'g':'s',sch=S['prosch'+p]||'',now=!!S.pronow,q=S.proq||'';
+  const has=x=>!sch||x.sch.some(s=>s[0]===+sch);const pool=all.filter(has);
+  const SORTS=kind==='g'?{w:'Wins',gp:'Games played',so:'Shutouts',svp:'Save percentage (20+ games)',gaa:'Goals-against avg. (20+ games)',po_w:'Playoff wins',recent:'Most recent',name:'Last name A–Z'}
+    :{pts:'Points',g:'Goals',a:'Assists',gp:'Games played',po_pts:'Playoff points',recent:'Most recent',name:'Last name A–Z'};
+  const so=SORTS[S.prosort]?S.prosort:Object.keys(SORTS)[0];
+  const lname=x=>norm(x.name.replace(/^\S+ /,'')+' '+x.name);
+  const lastCol=x=>x.sch[x.sch.length-1][1].slice(-7);
+  const val=x=>so==='gaa'?(x.gp>=20&&x.gaa!=null?-x.gaa:-99):so==='svp'?(x.gp>=20&&x.svp!=null?x.svp:-1):x[so]==null?-1:x[so];
+  const by=nm=>nm==='name'?(a,b)=>lname(a).localeCompare(lname(b)):nm==='recent'?(a,b)=>(nhl?b.last.localeCompare(a.last)||b.first.localeCompare(a.first):(b.now?1:0)-(a.now?1:0)||lastCol(b).localeCompare(lastCol(a)))||lname(a).localeCompare(lname(b)):(a,b)=>val(b)-val(a)||(b.gp||0)-(a.gp||0)||lname(a).localeCompare(lname(b));
+  let f=pool.filter(x=>!!x.goalie===(kind==='g'));if(now)f=f.filter(x=>x.now);if(q){const w=norm(q).split(' ');f=f.filter(x=>w.every(k=>norm(x.name).includes(k)))}
+  f.sort(by(so));
+  const top=(k,g)=>pool.filter(x=>!!x.goalie===g&&x[k]>0).sort((a,b)=>b[k]-a[k])[0];
+  const tile=(x,k,l)=>x?`<div class="tile"><b style="font-size:20px">${proWho(x)}</b><span>${l}: ${x[k].toLocaleString()}</span></div>`:'';
+  const num=(v,l)=>v?`<div class="tile"><b>${v.toLocaleString()}</b><span>${l}</span></div>`:'';
+  const cups=pool.reduce((n,x)=>n+(x.cups?x.cups.split(',').length:0),0);
+  const cnt=new Map();for(const x of all)for(const s of x.sch){const o=cnt.get(s[0])||{sid:s[0],n:0,now:0,gp:0,pts:0};o.n++;if(x.now)o.now++;o.gp+=x.gp||0;o.pts+=x.goalie?0:x.pts||0;cnt.set(s[0],o)}
+  const ids=[...cnt.keys()].map(i=>C.sch.get(i)).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name));
+  const opt=L=>L.map(s=>`<option value="${s.id}" ${+sch===s.id?'selected':''}>${esc(s.name)} (${cnt.get(s.id).n})</option>`).join('');
+  const cur=ids.filter(s=>s.status==='current'),old=ids.filter(s=>s.status!=='current');
+  const D_=(k,h,t)=>({h,k,n:1,title:t});
+  const F=(k,h,d,t)=>({h,n:1,title:t,v:x=>x[k]==null?'':x[k],f:x=>x[k]==null?'':d===3?pct(x[k]):x[k].toFixed(d)});
+  const honors=x=>[x.hhof?'<span class="pill red" title="Hockey Hall of Fame">Hall of Fame</span>':'',x.cups?`<span class="pill blue" title="Stanley Cup: ${esc(x.cups)}">Cup${x.cups.includes(',')?' ×'+x.cups.split(',').length:''}</span>`:''].filter(Boolean).join(' ');
+  const cols=[{h:'Player',f:x=>proWho(x),v:x=>x.name},{h:'School',f:x=>proSch(x,p),v:x=>x.sch.map(s=>SN(s[0])).join(' / ')},{h:'College',cls:'nw',title:'Seasons at the school',v:x=>proYrs(x.sch.map(s=>s[1]).join(' / '))},
+    ...(kind==='g'?[]:[{h:'Pos',k:'pos'}]),...(nhl?[{h:'NHL',cls:'nw',title:'First to last NHL season',v:x=>proYrs(proSpan(x))}]:[]),D_('gp','GP','Regular-season games'),
+    ...(kind==='g'?[D_('w','W'),D_('l','L'),D_('t',nhl?'T/OT':'OT',nhl?'Ties plus overtime and shootout losses':'Overtime and shootout losses'),D_('so','SO'),F('gaa','GAA',2),F('svp','Sv%',3),D_('po_gp','PO GP','Playoff games'),D_('po_w','PO W','Playoff wins'),D_('po_l','PO L','Playoff losses')]
+      :[D_('g','G'),D_('a','A'),D_('pts','Pts'),...(nhl?[D_('pim','PIM')]:[]),D_('po_gp','PO GP','Playoff games'),D_('po_g','PO G','Playoff goals'),D_('po_a','PO A','Playoff assists'),D_('po_pts','PO Pts','Playoff points')]),
+    ...(!nhl||now?[{h:'2026-27 team',v:x=>x.now||''}]:[]),...(nhl?[{h:'Honors',f:honors,v:x=>[x.hhof?'Hockey Hall of Fame':'',x.cups?'Stanley Cup '+x.cups:''].filter(Boolean).join('; ')}]:[]),{h:'Teams',f:x=>`<div class="small" style="min-width:${(x.teams||'').length>45?131:110}px">${esc(x.teams||'')}</div>`,v:x=>x.teams||''}];
+  const from=sch?` from ${esc(SN(+sch))}`:'';
+  const through=nhl?`Totals are from NHL.com as of ${proDate(D.set['NHL totals through'])}`:`Totals run through the ${esc(D.set['PWHL totals through'])} season and playoffs; games in 2026-27 are not counted yet`;
+  return `<div class="stack"><div><div class="eyebrow">${PN[p]} alumni</div><h1>ECAC Hockey in the ${lg}</h1><p class="lede">${nhl?`${all.length} players have gone from ECAC Hockey to the NHL.`:`${all.length} ECAC Hockey alumni have made a PWHL opening-night roster since the league began play in January 2024.`}</p></div>
+   <div class="tiles">${num(pool.length,nhl?'NHL players'+from:'PWHL players'+from)}${num(pool.filter(x=>x.now).length,'In the '+lg+' in 2026-27')}${tile(top('pts',false),'pts','Most points')}${tile(top('w',true),'w','Most goalie wins')}${nhl?num(cups,'Stanley Cup wins')+num(pool.filter(x=>x.hhof).length,'In the Hockey Hall of Fame'):''}</div>
+   <div class="panel"><div class="ctrls" style="margin-bottom:12px"><div class="seg" role="group" aria-label="Skaters or goalies"><button data-prok="s" aria-pressed="${kind==='s'}">Skaters</button><button data-prok="g" aria-pressed="${kind==='g'}">Goalies</button></div>
+    <input class="f" id="proq" placeholder="Filter by name" value="${esc(q)}" aria-label="Filter by name">
+    <select id="prosch" aria-label="School"><option value="">All schools</option>${old.length?`<optgroup label="Current members">${opt(cur)}</optgroup><optgroup label="Former members">${opt(old)}</optgroup>`:opt(cur)}</select>
+    <label class="muted small">Sort by <select id="prosort" aria-label="Sort alumni by">${Object.entries(SORTS).map(([k,l])=>`<option value="${k}" ${k===so?'selected':''}>${l}</option>`).join('')}</select></label>
+    <label class="muted small"><input type="checkbox" id="pronow" ${now?'checked':''}> Playing in 2026-27</label><span class="muted small">${f.length} shown</span></div>
+    ${table(cols,f,{limit:100})}
+    <p class="note" style="margin-top:10px">${through}. ${nhl?'A player counts for a school if he played there in a season when it was an ECAC member. PO = playoffs.':'Players without totals have been on a roster but have not appeared in a game. PO = playoffs.'}</p></div>
+   <div class="panel"><h2>By school</h2>${table([{h:'School',f:o=>`<a href="#" data-pros="${o.sid}">${esc(SN(o.sid))}</a>`,v:o=>SN(o.sid)},{h:'Players',k:'n',n:1},{h:'In 2026-27',v:o=>o.now||'',n:1},{h:'Games',k:'gp',n:1},{h:'Points',k:'pts',n:1,title:'Points by skaters'}],[...cnt.values()].sort((a,b)=>b.n-a.n||SN(a.sid).localeCompare(SN(b.sid))))}
+    <p class="note" style="margin-top:10px">Regular-season games and points. A player who attended two ECAC schools counts for both.</p></div></div>`+deferred(async()=>{let tm;const go=()=>{ROUTE_KEEP_SCROLL=true;return route()};
+     document.querySelectorAll('[data-prok]').forEach(b=>b.onclick=()=>{S.prokind=b.dataset.prok;go()});
+     $('#proq').oninput=e=>{clearTimeout(tm);S.proq=e.target.value;tm=setTimeout(()=>go().then(()=>{const x=$('#proq');if(x){x.focus();x.setSelectionRange(x.value.length,x.value.length)}}),250)};
+     $('#prosch').onchange=e=>{S['prosch'+p]=e.target.value;go()};$('#prosort').onchange=e=>{S.prosort=e.target.value;go()};$('#pronow').onchange=e=>{S.pronow=e.target.checked;go()};
+     document.querySelectorAll('[data-pros]').forEach(a=>a.onclick=e=>{e.preventDefault();S['prosch'+p]=a.dataset.pros;route()})});
+}
+/* one line of pro totals on a player's own page */
+async function proPanel(id){
+  await needPro();const h=S.proPid.get(id);if(!h)return '';const [lg,x]=h,nhl=lg==='NHL';
+  const T=(v,l)=>v==null||v===''?'':`<div class="tile"><b>${typeof v==='number'?v.toLocaleString():esc(v)}</b><span>${l}</span></div>`;
+  const rec_=k=>x[k+'w']==null?null:[x[k+'w'],x[k+'l'],x[k+'t']].filter(v=>v!=null).join('-');
+  const line=[nhl?`Played ${proSpan(x)}`:'',x.teams?`Teams: ${x.teams}`:'',x.now?`2026-27: ${x.now}`:'',x.hhof?'Hockey Hall of Fame':'',x.cups?`Stanley Cup: ${x.cups}`:'',x.awards||''].filter(Boolean);
+  return `<div class="panel"><h2>${lg} career</h2>${x.gp?`<div class="tiles">${T(x.gp,'Games')}${x.goalie?T(rec_(''),'Record')+T(x.gaa==null?null:x.gaa.toFixed(2),'GAA')+T(x.svp==null?null:pct(x.svp),'Save pct')+T(x.so,'Shutouts'):T(x.g||0,'Goals')+T(x.a||0,'Assists')+T(x.pts||0,'Points')}${T(x.po_gp,'Playoff games')}${x.goalie?'':T(x.po_pts,'Playoff points')}</div>`:x.po_gp?`<p>${x.po_gp} playoff game${x.po_gp===1?'':'s'}, no regular-season games.</p>`:'<p>On a roster; has not appeared in a game.</p>'}
+   <p class="note" style="margin-top:10px">${line.map(esc).join('. ')}. <a href="#${lg.toLowerCase()}-${nhl?'m':'w'}">All ECAC alumni in the ${lg}</a></p></div>`;
 }
 
 /* ================================================================ RECORDS */
