@@ -468,6 +468,11 @@ function sumGk(rows,use){const g={gp:0,min:0,ga:0,sv:0,w:0,l:0,t:0,so:0,has:{}};
   if(!g.has.gp)g.gp=R.reduce((a,r)=>a+(r.gp||0),0);
   g.gaa=g.has.ga&&g.has.min&&g.min>0?g.ga*60/g.min:null;g.svp=g.has.ga&&g.has.sv&&(g.sv+g.ga)>0?g.sv/(g.sv+g.ga):null;
   g.incomplete=['min','ga','sv','w','so'].filter(k=>!g.has[k]&&R.some(r=>r[k]!=null));return g}
+/* Career totals printed in a school's record book, used when the season-by-season stats are missing (Vermont, 1974-75 to 1998-99; Nick, Dec. 23, 2026).
+   ok = 0 when the total takes in seasons before the school joined: shown on the player's page, never in a career list. */
+function bookCar(b){const c={has:{},book:1};const g=!!b.goalie;
+  for(const k of g?['gp','w','l','t','so','min','ga','sv']:['gp','g','a','pts','pim','ppg','shg','gwg']){c[k]=b[k]==null?null:b[k];if(b[k]!=null)c.has[k]=1}
+  if(g){c.gaa=b.gaa;c.svp=b.svp;c.incomplete=[]}return c}
 function careers(){
   const key=ERA_ON?JSON.stringify(S.lgEra):'all';if(S.plKey===key)return;S.plKey=key;
   for(const p of S.pl.values()){
@@ -476,6 +481,7 @@ function careers(){
     p.inEra=[...p.sk,...p.gk,...p.ro].some(r=>ok(r.season));
     if(!ERA_ON){p.car=p.carAll;p.gcar=p.gcarAll;continue}
     p.car=sumSk(p.sk,r=>r.ecac&&!r.xera);p.gcar=sumGk(p.gk,r=>r.ecac&&!r.xera);
+    if(p.bk&&p.bk.ok){const all=p.ro.every(r=>ok(r.season));p[p.bk.goalie?'gcar':'car']=all?(p.bk.goalie?p.gcarAll:p.carAll):p.bk.goalie?sumGk([],()=>1):sumSk([],()=>1)}
   }
 }
 async function needPlayers(){
@@ -486,12 +492,14 @@ async function needPlayers(){
   for(const r of objs(d.skaters)){const p=P.get(r.pid);if(p)p.sk.push(r)}
   for(const r of objs(d.goalies)){const p=P.get(r.pid);if(p)p.gk.push(r)}
   for(const r of objs(d.roster)){const p=P.get(r.pid);if(p)p.ro.push(r)}
+  if(d.career)for(const r of objs(d.career)){const p=P.get(r.pid);if(p)p.bk=r}
   const WIN=new Map([...S.core.sch.values()].filter(s=>s.win).map(s=>[s.id,JSON.parse(s.win)]));
   const inWin=(p,sid,se)=>{const w=WIN.get(sid);if(!w||!w[p])return true;return w[p].some(([a,b])=>se>=a&&se<=b)};
   for(const p of P.values()){
     for(const r of [...p.sk,...p.gk])r.ecac=inWin(p.p,p.sid,r.season);
     p.nonecac=[...p.sk,...p.gk].some(r=>!r.ecac);
     p.carAll=sumSk(p.sk,r=>r.ecac);p.gcarAll=sumGk(p.gk,r=>r.ecac);
+    if(p.bk&&p.bk.ok)p[p.bk.goalie?'gcarAll':'carAll']=bookCar(p.bk);
   }
   S.pl=P;S.plKey=null;careers();S.plSearch=[...P.values()].map(p=>[norm(p.name),p]);
   return P;
@@ -699,6 +707,7 @@ async function hofArchive(m){
     out+=`<div class="hsec"><h4>In the ECAC record book · ${esc(SN(x.sid))} ${x.first.slice(0,4)}–${x.last.slice(5)}</h4>
      ${x.gk.length?table([{h:'Season',f:r=>seasonLink(r.season,p),v:r=>r.season},{h:'GP',k:'gp',n:1},{h:'W',k:'w',n:1},{h:'L',k:'l',n:1},{h:'T',k:'t',n:1},{h:'GAA',k:'gaa',n:1,d:2},{h:'Sv%',n:1,f:r=>pct(r.svp)},{h:'SO',k:'so',n:1}],x.gk,{nosort:1}):''}
      ${x.sk.length&&!x.gk.length?table([{h:'Season',f:r=>seasonLink(r.season,p),v:r=>r.season},{h:'GP',k:'gp',n:1},{h:'G',k:'g',n:1},{h:'A',k:'a',n:1},{h:'Pts',k:'pts',n:1},{h:'PIM',k:'pim',n:1}],[...x.sk,{season:'Career',gp:c.has.gp?c.gp:null,g:c.g,a:c.a,pts:c.pts,pim:c.has.pim?c.pim:null}],{nosort:1,rowClass:r=>r.season==='Career'?'tot':''}):''}
+     ${x.bk&&x.bk.ok&&!x.sk.length&&!x.gk.length?table([{h:'Season',v:r=>'Career'},...(x.bk.goalie?[{h:'GP',k:'gp',n:1},{h:'W',k:'w',n:1},{h:'L',k:'l',n:1},{h:'T',k:'t',n:1},{h:'GAA',k:'gaa',n:1,d:2},{h:'Sv%',n:1,f:r=>pct(r.svp)}]:[{h:'GP',k:'gp',n:1},{h:'G',k:'g',n:1},{h:'A',k:'a',n:1},{h:'Pts',k:'pts',n:1},{h:'PIM',k:'pim',n:1}])],[x.bk],{nosort:1}):''}
      <p class="small"><a href="#player-${x.id}">Open the full player page ›</a></p></div>`;
   }
   if(m.tenures&&m.tenures.length){
@@ -1681,19 +1690,21 @@ async function vPlayer(id){
   const nums=[...new Set(x.ro.map(r=>r.num).filter(Boolean))];
   const same=[...P.values()].filter(o=>o.id!==id&&o.p===p&&norm(o.name)===norm(x.name));
   const hasC=sk.some(r=>r.cgp!=null);
+  const bk=x.bk,bs=bk&&!bk.goalie,bg=bk&&bk.goalie,bc=bk&&(bk.ok?(bg?g:c):bookCar(bk)),bl=bk&&!bk.ok?`All Vermont seasons (${bk.yrs})`:'Career';
+  const bkNote=bk?`<p class="note" style="margin-top:8px">Career totals are from the UVM men's hockey record book. ${sk.length||gk.length?'Seasons before 1999-00 are not archived one by one':'Season-by-season statistics are not archived for these years'}.${bk.ok?'':' This total may include seasons before Vermont joined ECAC Hockey in 1974-75, so it is not in the ECAC career lists.'}</p>`:'';
   const mark=r=>r.ecac===false?' <span class="pill" title="Before this school joined ECAC Hockey, or after it left. Not counted in career totals or league records.">non-ECAC</span>':'';
   const skCols=[{h:'Season',f:r=>r.season==='Career'?esc(r.label||'Career'):seasonLink(r.season,p)+mark(r),v:r=>r.season},{h:'Yr',k:'yr'},{h:'GP',k:'gp',n:1},{h:'G',k:'g',n:1},{h:'A',k:'a',n:1},{h:'Pts',k:'pts',n:1},{h:'PIM',k:'pim',n:1},{h:'PPG',k:'ppg',n:1},{h:'SHG',k:'shg',n:1},{h:'GWG',k:'gwg',n:1},{h:'+/-',k:'pm',n:1},...(hasC?[{h:'ECAC G-A-Pts',n:1,v:r=>r.cgp!=null?`${r.cg??''}-${r.ca??''}-${r.cpts??''}`:''}]:[])];
-  const skTot={season:'Career',label:x.nonecac?'Career (ECAC seasons)':'Career',yr:'',...Object.fromEntries(['gp','g','a','pts','pim','ppg','shg','gwg'].map(k=>[k,c.has[k]?c[k]:null]))};
+  const skTot={season:'Career',label:bs?bl:x.nonecac?'Career (ECAC seasons)':'Career',yr:'',...Object.fromEntries(['gp','g','a','pts','pim','ppg','shg','gwg'].map(k=>{const q=bs?bc:c;return [k,q.has[k]?q[k]:null]}))};
   return `<div class="stack">
    <div><div class="eyebrow">${PN[p]} · ${sLink(x.sid,'',p)} · ${x.pos?{F:'Forward',D:'Defense',G:'Goaltender'}[x.pos]:'Position not recorded'}</div><h1>${esc(x.name)}</h1>${(()=>{const m=hofForPlayer(x);return m?`<a class="hofbadge" style="margin-top:10px" href="#hof-${m.id}">★ ECAC Hockey Hall of Fame</a>`:''})()}
    <div class="bio" style="margin-top:10px"><span>Seasons <strong>${x.first===x.last?x.first:x.first+' – '+x.last}</strong></span>${nums.length?`<span>No. <strong>${esc(nums.join(', '))}</strong></span>`:''}${x.home?`<span>Hometown <strong>${esc(x.home)}${x.country&&!x.home.includes(x.country)?', '+esc(x.country):''}</strong></span>`:''}${x.ht?`<span>Height <strong>${esc(x.ht)}</strong></span>`:''}${x.wt?`<span>Weight <strong>${esc(x.wt)}</strong></span>`:''}${x.sh?`<span>Shoots <strong>${esc(x.sh)}</strong></span>`:''}${x.prev?`<span>Before college <strong>${esc(x.prev)}</strong></span>`:''}</div></div>
-   ${sk.length?`<div class="tiles"><div class="tile"><b>${c.has.gp?c.gp:'—'}</b><span>Games</span></div><div class="tile"><b>${c.has.g?c.g:'—'}</b><span>Goals</span></div><div class="tile"><b>${c.has.a?c.a:'—'}</b><span>Assists</span></div><div class="tile"><b>${c.has.pts?c.pts:'—'}</b><span>Points</span></div><div class="tile"><b>${hon.length}</b><span>League honors</span></div></div>`:''}
-   ${gk.length?`<div class="tiles"><div class="tile"><b>${g.has.gp?g.gp:'—'}</b><span>Games</span></div><div class="tile"><b>${g.has.w?rec(g.w,g.l,g.t):'—'}</b><span>Record</span></div><div class="tile"><b>${g.gaa!=null?g.gaa.toFixed(2):'—'}</b><span>GAA</span></div><div class="tile"><b>${g.svp!=null?pct(g.svp):'—'}</b><span>Save pct</span></div><div class="tile"><b>${g.has.so?g.so:'—'}</b><span>Shutouts</span></div></div>`:''}
+   ${sk.length||bs&&bk.ok?`<div class="tiles"><div class="tile"><b>${c.has.gp?c.gp:'—'}</b><span>Games</span></div><div class="tile"><b>${c.has.g?c.g:'—'}</b><span>Goals</span></div><div class="tile"><b>${c.has.a?c.a:'—'}</b><span>Assists</span></div><div class="tile"><b>${c.has.pts?c.pts:'—'}</b><span>Points</span></div><div class="tile"><b>${hon.length}</b><span>League honors</span></div></div>`:''}
+   ${gk.length||bg&&bk.ok?`<div class="tiles"><div class="tile"><b>${g.has.gp?g.gp:'—'}</b><span>Games</span></div><div class="tile"><b>${g.has.w?(g.has.l?rec(g.w,g.l,g.t):g.w):'—'}</b><span>${g.has.w&&!g.has.l?'Wins':'Record'}</span></div><div class="tile"><b>${g.gaa!=null?g.gaa.toFixed(2):'—'}</b><span>GAA</span></div><div class="tile"><b>${g.svp!=null?pct(g.svp):'—'}</b><span>Save pct</span></div><div class="tile"><b>${g.has.so?g.so:'—'}</b><span>Shutouts</span></div></div>`:''}
    ${hon.length||lead.length?`<div class="panel"><h2>Honors</h2>${table([{h:'Season',f:r=>seasonLink(r.season,p),v:r=>r.season},{h:'Honor',v:r=>r.cat==='Yearly Award'?r.award:r.cat+(r.award&&r.award!==r.cat?' · '+r.award:'')}],[...hon,...lead.map(l=>({season:l.season,cat:'Yearly Award',award:`ECAC ${l.cat} (${l.value})`}))].sort((a,b)=>a.season.localeCompare(b.season)),{nosort:1})}</div>`:''}
-   ${sk.length?`<div class="panel"><h2>Skating statistics</h2>${table(skCols,[...sk,skTot],{nosort:1,rowClass:r=>r.season==='Career'?'tot':''})}${S.admin?sk.map(r=>`<div class="src">${esc(r.season)}: ${esc(r.src||'')}</div>`).join(''):''}</div>`:''}
-   ${gk.length?`<div class="panel"><h2>Goaltending statistics</h2>${table([{h:'Season',f:r=>r.season==='Career'?(x.nonecac?'Career (ECAC seasons)':'Career'):seasonLink(r.season,p)+mark(r),v:r=>r.season},{h:'Yr',k:'yr'},{h:'GP',k:'gp',n:1},{h:'Min',k:'min',n:1,d:0},{h:'GA',k:'ga',n:1},{h:'Sv',k:'sv',n:1},{h:'Sv%',n:1,f:r=>pct(r.svp)},{h:'GAA',k:'gaa',n:1,d:2},{h:'W',k:'w',n:1},{h:'L',k:'l',n:1},{h:'T',k:'t',n:1},{h:'SO',k:'so',n:1}],
-       [...gk,{season:'Career',gp:g.has.gp?g.gp:null,min:g.has.min?g.min:null,ga:g.has.ga?g.ga:null,sv:g.has.sv?g.sv:null,svp:g.svp,gaa:g.gaa,w:g.has.w?g.w:null,l:g.has.l?g.l:null,t:g.has.t?g.t:null,so:g.has.so?g.so:null}],{nosort:1,rowClass:r=>r.season==='Career'?'tot':''})}${g.incomplete&&g.incomplete.length?`<p class="note" style="margin-top:8px">Career ${g.incomplete.map(k=>({min:'minutes',ga:'goals against',sv:'saves',w:'record',so:'shutouts'})[k]).join(', ')}${g.incomplete.includes('ga')||g.incomplete.includes('min')||g.incomplete.includes('sv')?' (and the averages built from them)':''} left blank: at least one season is missing ${g.incomplete.length>1?'those numbers':'that number'}, so a career figure wouldn't be accurate.</p>`:''}</div>`:''}
-   ${!sk.length&&!gk.length?`<div class="panel"><h2>Roster history</h2>${table([{h:'Season',f:r=>seasonLink(r.season,p),v:r=>r.season},{h:'#',k:'num'},{h:'Pos',k:'pos'},{h:'Yr',k:'yr'}],x.ro,{nosort:1})}<p class="note" style="margin-top:8px">No individual statistics are archived for these seasons.</p></div>`:''}
+   ${sk.length||bs?`<div class="panel"><h2>Skating statistics</h2>${table(skCols,[...sk,skTot],{nosort:1,rowClass:r=>r.season==='Career'?'tot':''})}${S.admin?sk.map(r=>`<div class="src">${esc(r.season)}: ${esc(r.src||'')}</div>`).join(''):''}${bs?bkNote:''}</div>`:''}
+   ${gk.length||bg?`<div class="panel"><h2>Goaltending statistics</h2>${table([{h:'Season',f:r=>r.season==='Career'?(bg?esc(bl):x.nonecac?'Career (ECAC seasons)':'Career'):seasonLink(r.season,p)+mark(r),v:r=>r.season},{h:'Yr',k:'yr'},{h:'GP',k:'gp',n:1},{h:'Min',k:'min',n:1,d:0},{h:'GA',k:'ga',n:1},{h:'Sv',k:'sv',n:1},{h:'Sv%',n:1,f:r=>pct(r.svp)},{h:'GAA',k:'gaa',n:1,d:2},{h:'W',k:'w',n:1},{h:'L',k:'l',n:1},{h:'T',k:'t',n:1},{h:'SO',k:'so',n:1}],
+       [...gk,(g=>({season:'Career',gp:g.has.gp?g.gp:null,min:g.has.min?g.min:null,ga:g.has.ga?g.ga:null,sv:g.has.sv?g.sv:null,svp:g.svp,gaa:g.gaa,w:g.has.w?g.w:null,l:g.has.l?g.l:null,t:g.has.t?g.t:null,so:g.has.so?g.so:null}))(bg?bc:g)],{nosort:1,rowClass:r=>r.season==='Career'?'tot':''})}${g.incomplete&&g.incomplete.length?`<p class="note" style="margin-top:8px">Career ${g.incomplete.map(k=>({min:'minutes',ga:'goals against',sv:'saves',w:'record',so:'shutouts'})[k]).join(', ')}${g.incomplete.includes('ga')||g.incomplete.includes('min')||g.incomplete.includes('sv')?' (and the averages built from them)':''} left blank: at least one season is missing ${g.incomplete.length>1?'those numbers':'that number'}, so a career figure wouldn't be accurate.</p>`:''}${bg?bkNote:''}</div>`:''}
+   ${!sk.length&&!gk.length?`<div class="panel"><h2>Roster history</h2>${table([{h:'Season',f:r=>seasonLink(r.season,p),v:r=>r.season},{h:'#',k:'num'},{h:'Pos',k:'pos'},{h:'Yr',k:'yr'}],x.ro,{nosort:1})}${bk?'':'<p class="note" style="margin-top:8px">No individual statistics are archived for these seasons.</p>'}</div>`:''}
    ${same.length?`<p class="note">Also in the archive under the same name: ${same.map(o=>`${pLink(o.id,o.name)} (${esc(SN(o.sid))}, ${o.first})`).join('; ')}.</p>`:''}
    ${await intlPanel(id)}${await proPanel(id)}
   </div>`;
@@ -1864,7 +1875,7 @@ async function intlPanel(id){
 /* ================================================================ RECORDS */
 /* ---- leader boards: top 15 on the page, tap a heading for the full list (SID feedback, Dec. 1, 2026) */
 function boardSpecs(ps,mode){
-  const sk=ps.filter(x=>x.sk.length),gk=ps.filter(x=>x.gk.length);
+  const sk=ps.filter(x=>x.sk.length||x.bk&&!x.bk.goalie),gk=ps.filter(x=>x.gk.length||x.bk&&x.bk.goalie);
   const car=(arr,val)=>arr.map(x=>({x,v:val(x)}));
   const ssn=(arr,key,val,keep)=>arr.flatMap(x=>x[key].filter(r=>r.ecac!==false&&!r.xera&&(!keep||keep(r))).map(r=>({x,r,v:val(r)})));
   const fr=r=>/^(fr|r-?fr|freshman)/i.test(r.yr||'');
@@ -1911,7 +1922,7 @@ function leaderBoards(ps,p,inSchool){
   const B=boardSpecs(ps,'all');
   return `<h2 style="margin-top:4px">Career</h2><div class="grid g3">${B.filter(b=>b.kind==='c').map(b=>boardPanel(b,p,inSchool)).join('')}</div>
   <h2>Single season</h2><div class="grid g3">${B.filter(b=>b.kind==='s').map(b=>boardPanel(b,p,inSchool)).join('')}</div>
-  <p class="note">Built from every archived player season played while the school was an ECAC Hockey member. Tap a list's title for the full ranking. Goaltending averages need 30 career or 10 season games. Older seasons carry only the stats their sources recorded, so categories like power-play goals and saves start later.</p>`;
+  <p class="note">Built from every archived player season played while the school was an ECAC Hockey member. Tap a list's title for the full ranking. Goaltending averages need 30 career or 10 season games. Older seasons carry only the stats their sources recorded, so categories like power-play goals and saves start later.${ps.some(x=>x.bk)?` Vermont career totals for players from 1974-75 to 1998-99 come from the school's record book, which lists letterwinners' careers but not each season, so those players are in the career lists only. Totals that include seasons before Vermont joined in 1974-75 are left out.${ERA_ON?' Vermont players whose careers cross the edge of the era you picked are left out too.':''}`:''}</p>`;
 }
 function rookieBoards(ps,p,inSchool){
   const B=boardSpecs(ps,'rookie');
@@ -2025,7 +2036,7 @@ async function runQuery(q){
       const gg={...g,opp:g.oid?SN(g.oid)||g.opp:g.opp};if(!okGame(gg))continue;const v=fn(gg);if(!cmp(v))continue;
       rows.push({date:g.date,season:g.season,sid:g.sid,opp:gg.opp,site:g.site,res:g.res,ot:g.ot,gf:g.gf,ga:g.ga,box:g.box,v,type:g.type})}
   }else{
-    const P=await needPlayers();cover='Season and career stats come from the archived team stat sheets (ECAC seasons only); older sheets may lack some categories.';
+    const P=await needPlayers();cover='Season and career stats come from the archived team stat sheets (ECAC seasons only); older sheets may lack some categories. Vermont career totals for 1974-75 to 1998-99 come from the school\'s record book.';
     for(const x of P.values()){if(x.p!==p||(q.team&&x.sid!==+q.team)||!okPlayer(x.name))continue;
       if(q.level==='player_career'){const v=fn(x.carAll,x.gcarAll);if(!cmp(v))continue;if(q.from||q.to){if(!okSeason(x.last)&&!okSeason(x.first))continue}
         rows.push({season:x.first===x.last?x.first:`${x.first.slice(0,4)}–${x.last.slice(5)}`,sortSe:x.last,sid:x.sid,player:x.name,pid:x.id,v})}
