@@ -1,5 +1,5 @@
 {
-"built": "2026-12-23",
+"built": "2026-12-29",
 "seasons": {
 "M": "2026-27",
 "W": "2026-27"
@@ -285,6 +285,19 @@
 },
 {
 "p": "M",
+"pid": 4937,
+"player": "Jan Olenginski",
+"sid": 10,
+"school": "St. Lawrence",
+"stat": "games played",
+"kind": "round",
+"now": 97,
+"target": 100,
+"need": 3,
+"text": "3 from 100 career games played"
+},
+{
+"p": "M",
 "pid": 6203,
 "player": "David Andreychuk",
 "sid": 12,
@@ -334,19 +347,6 @@
 "target": 25,
 "need": 3,
 "text": "3 from 25 career goals"
-},
-{
-"p": "M",
-"pid": 4937,
-"player": "Jan Olenginski",
-"sid": 10,
-"school": "St. Lawrence",
-"stat": "games played",
-"kind": "round",
-"now": 96,
-"target": 100,
-"need": 4,
-"text": "4 from 100 career games played"
 },
 {
 "p": "M",
