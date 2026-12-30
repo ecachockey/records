@@ -435,6 +435,221 @@ body.kiosk.keys-open{padding-bottom:360px}
   <label class="switch"><input type="checkbox" id="admin"> Show sources &amp; data flags</label>
 </div></footer>
 
+<!-- one-page game-day sheet: start -->
+<style>
+/* One-page game-day sheet. Everything is under .gd, so no other page changes. The sheet is paper: always dark on white, and one US Letter page when printed. */
+.gd{--gi:#1b2230;--gs:#4c586b;--gl:#d5dbe4;--gb:var(--band);--gr:#d31145;--gh:var(--display);--gf:var(--body)}
+.gd .ctrls select{max-width:240px}.gd [hidden]{display:none!important}
+.gd-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:8px;margin-top:8px}
+.gd a.gd-game{display:grid;grid-template-columns:30px minmax(0,1fr);gap:4px 10px;align-items:center;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:10px 12px;text-decoration:none;font-weight:700}.gd a.gd-game:hover{background:var(--raise)}
+.gd-game img,.gd-game .gd-lo{width:28px;height:28px}.gd-game small{grid-column:1/-1;font-weight:400;font-size:13px;color:var(--muted)}
+.gd-lo{object-fit:contain;display:grid;place-items:center;background:#4c586b;color:#fff;border-radius:4px;font:700 13px/1 var(--gf)}
+/* the sheet */
+.gd-sheet{box-sizing:content-box;width:740px;max-width:100%;background:#fff;color:var(--gi);font:400 11.5px/1.3 var(--gf);padding:38px;border:1px solid var(--gl);box-shadow:0 2px 14px #0002;margin:0 0 26px}
+.gd-sheet *{box-sizing:border-box;min-width:0}.gd-sheet p,.gd-sheet ul,.gd-sheet h2,.gd-sheet h3,.gd-sheet h4{margin:0;padding:0}
+.gd-top{display:flex;justify-content:space-between;gap:12px;font-size:11.5px;font-weight:600;border-bottom:3px solid var(--gr);padding-bottom:6px}
+.gd-match{display:grid;grid-template-columns:minmax(0,1fr) 34px minmax(0,1fr);gap:10px;align-items:center;padding:9px 0}.gd-team{display:flex;gap:14px;align-items:center}.gd-team+.gd-at+.gd-team{flex-direction:row-reverse;text-align:right}
+.gd-team img,.gd-team .gd-lo{width:68px;height:68px;flex:none;font-size:26px}.gd-team h2{font:400 22px/1.05 var(--gh);color:var(--gi);text-transform:none;letter-spacing:0}.gd-team p{font-size:11.5px;margin-top:4px}.gd-at{font:400 16px/1 var(--gh);color:var(--gr);text-align:center}
+.gd-sheet h3{font:700 12.5px/1.1 var(--gf);letter-spacing:.02em;text-transform:none;color:#fff;background:var(--gb);padding:4px 8px;margin:0 0 5px}.gd-sheet h4{font:700 12.5px/1.15 var(--gf);color:var(--gi);margin:0 0 3px}
+.gd-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 22px}.gd-sec{margin-bottom:9px}
+.gd-lead{font:700 17px/1.1 var(--gf);margin:0 0 4px!important}
+.gd-sheet ul{list-style:none}.gd-sheet li{padding:0 0 2px 11px;position:relative}.gd-sheet li::before{content:"";position:absolute;left:0;top:6px;width:5px;height:5px;background:var(--gr)}
+.gd-sheet table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}.gd-sheet th,.gd-sheet td{position:static;height:auto!important;box-shadow:none;font-size:11.5px;line-height:1.24;padding:1.2px 4px!important;text-align:right;vertical-align:baseline;white-space:normal;border:0;border-bottom:1px solid var(--gl);background:none;color:var(--gi)}
+.gd-sheet th{text-transform:none;letter-spacing:0;font-size:10.5px;font-weight:600;color:var(--gs);border-bottom:1.5px solid var(--gi)}.gd-sheet .l{text-align:left;padding-left:0!important}.gd-sheet .c{text-align:center}.gd-sheet .n{white-space:nowrap!important}
+.gd-cmp td{width:34%;font-weight:600}.gd-cmp td:nth-child(2){width:32%;white-space:nowrap;font-weight:400;color:var(--gs);font-size:11px}
+.gd-solo td:first-child{width:60%;font-weight:400}
+.gd-two>div>div+div>h4{margin-top:7px}.gd-foot{font-size:9.5px;line-height:1.35;color:var(--gs);border-top:1px solid var(--gi);padding-top:5px}
+@media screen and (max-width:830px){.gd-sheet:not(.gd-paper){padding:16px;width:auto;font-size:15px}.gd-sheet:not(.gd-paper) :is(.gd-two){grid-template-columns:minmax(0,1fr);gap:14px}.gd-sheet:not(.gd-paper) :is(th,td,.gd-foot,.gd-team p,.gd-top){font-size:14px}.gd-sheet:not(.gd-paper) li::before{top:8px}}
+@media screen and (max-width:600px){.gd-sheet:not(.gd-paper) .gd-match{grid-template-columns:minmax(0,1fr) 24px minmax(0,1fr);align-items:start}.gd-sheet:not(.gd-paper) .gd-team,.gd-sheet:not(.gd-paper) .gd-team+.gd-at+.gd-team{flex-direction:column;text-align:center;gap:8px}.gd-sheet:not(.gd-paper) .gd-team h2{font-size:18px}.gd-sheet:not(.gd-paper) .gd-at{padding-top:26px}.gd-top{flex-wrap:wrap}.gd-sheet:not(.gd-paper) td.l.n{white-space:normal!important}.gd-sheet:not(.gd-paper) :is(th,td){padding-inline:3px!important;font-size:13px}.gd-sheet:not(.gd-paper) .gd-top{font-size:13px}.gd-sheet:not(.gd-paper) .gd-split :is(th,td):nth-child(5){display:none}}
+.gd-off .gd-sheet table{font-variant-numeric:normal}.gd-off{position:absolute;left:-9999px;top:0;width:818px}
+@media print{html,body{background:#fff!important;height:auto!important;overflow:visible!important}body:has(.gd-sheet) :is(header,footer,.gd-tools){display:none!important}body:has(.gd-sheet) :is(#main,.wrap,.stack,.gd){display:block!important;position:static!important;transform:none!important;width:auto!important;max-width:none!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;overflow:visible!important}
+.gd-sheet{border:0;box-shadow:none;padding:0;margin:0 auto;max-width:none;-webkit-print-color-adjust:exact;print-color-adjust:exact;break-inside:avoid;zoom:var(--fit,1)}}
+@media screen and (max-width:380px){.gd-sheet:not(.gd-paper){padding:12px 10px}.gd-sheet:not(.gd-paper) :is(th,td){font-size:12px;padding-inline:2px!important}}
+</style>
+<script>
+/* One-page game-day sheet for the ECAC Hockey record book.
+   It sits beside Game notes and uses the record book's own functions (notesData, teamSeason, seriesOf, seasonLogs, coachSeason), so its numbers are the same ones
+   the rest of the site shows. Nothing here changes data. Put into the page by add_sheet.py.
+   Addresses:  #gameday-m    #gameday-m-harvard.yale    #gameday-m-harvard.yale-2027-01-01    (visitor first, m or w)
+   House rules it keeps: exhibitions don't count, shootouts are ties, a streak never runs back through a season whose game log doesn't add up to the standings,
+   and anything the archive can't show is said on the sheet. */
+window.GameSheet = (() => {
+  const LG = {league: 'ECAC Hockey', short: 'ECAC'};                       // our page has no league setting (the starter package does), so the names are set here
+  const ALIAS = {Rensselaer: 'RPI', 'Long Island': 'LIU'};                  // names in the schedule file that differ from the archive's
+  const W = g => g.res === 'W', L = g => g.res === 'L', U = g => g.res !== 'L', NW = g => g.res !== 'W', real = d => /^\d{4}-\d\d-\d\d$/.test(d || '');
+  const rec = (w, l, t) => `${w || 0}-${l || 0}-${t || 0}`, many = (n, a, b = a + 's') => `${n} ${n === 1 ? a : b}`, hs = p => p === 'M' ? 'm' : 'w', two = x => (+x).toFixed(2), save = x => (+x > 1 ? x / 100 : +x).toFixed(3).replace(/^0/, '');
+  const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const when = g => real(g.date) ? apD(g.date) : g.season, sch = id => S.core.sch.get(id), slug = id => (sch(id) || {}).slug, now = p => S.core.ALL.seasons[p][0];
+  const tight = x => esc(x).replace(/\b\d+-\d+(-\d+)?\b/g, '<span class="n">$&</span>'), li = A => `<ul>${A.map(x => `<li>${tight(x)}</li>`).join('')}</ul>`;
+  const member = (id, p) => S.core.ALL.st.some(r => r.p === p && r.sid === id && r.season === now(p));
+  const logo = id => { const s = sch(id); return HASLOGO.has(s.slug) ? `<img src="assets/schools/${s.slug}.png" alt="">` : `<span class="gd-lo">${esc(s.name.slice(0, 2))}</span>`; };
+  const possess = n => n + (/s$/.test(n) ? '’' : '’s');
+
+  /* coming games, with the schedule file's other spellings put right; exhibitions and games between two schools outside the league are left out */
+  function coming(D, p) {
+    const by = new Map([...S.core.sch.values()].map(s => [s.name, s.id])), id = (i, n) => i || by.get(ALIAS[n] || n) || null, t = today(), seen = new Set();
+    return D.UP.filter(g => g.p === p && g.date >= t && !/\bex\b/.test(g.tags || '')).map(g => ({...g, hid: id(g.hid, g.home), aid: id(g.aid, g.away)}))
+      .filter(g => { const k = [g.date, ...[g.hid, g.aid].sort()].join('|'); return g.hid && g.aid && (member(g.hid, p) || member(g.aid, p)) && !seen.has(k) && seen.add(k); });
+  }
+
+  /* ---- one school ---- */
+  /* every counted game, newest first, back to the first season that can't be trusted for streaks */
+  function chain(p, id, day) {
+    const Y = (seasonLogs(p).get(id) || []).slice().reverse(), out = []; let prev = null;
+    for (const s of Y) {
+      if (prev == null ? s.season !== now(p) : s.y !== prev - 1 && !(s.y === 2019 && prev === 2021)) break;
+      if (!s.ok.all || s.unv) break;
+      prev = s.y; out.push(...s.gs.filter(g => g.date < day).reverse());
+    }
+    return {L: out, ok: prev != null, from: prev};
+  }
+  /* the run under way, and the last one before it that was at least as long */
+  function run(G, f) {
+    let n = 0; while (n < G.length && f(G[n])) n++;
+    let c = 0, was = null, m = 0; for (let i = n; n && i < G.length; i++) { c = f(G[i]) ? c + 1 : 0; if (c >= n) { was = G[i - c + 1]; m = c; for (let j = i + 1; j < G.length && f(G[j]); j++) m++; break; } }
+    return {n, was, m, all: n === G.length, old: n && G[n - 1].season !== G[0].season};
+  }
+  function streaks(C, p, home, neutral) {
+    const out = [], G = C.L; if (!G.length) return out;
+    const say = (r, t, min) => { if (r.n < min) return false; const since = r.n < 4 || r.all || r.was && r.was.season === now(p) ? '' : r.was ? `, its longest since a run of ${r.m} in ${r.was.season}` : `, its longest since at least ${C.from}-${String((C.from + 1) % 100).padStart(2, '0')}`; out.push(t(r.n) + (r.old ? ', counting last season' : '') + since + '.'); return true; };
+    const w = run(G, W), u = run(G, U), l = run(G, L), x = run(G, NW);
+    say(w, n => `Has won ${n} straight`, 2); if (u.n > w.n) say(u, n => `Unbeaten in ${n} straight`, 3);
+    say(l, n => `Has lost ${n} straight`, 2); if (x.n > l.n) say(x, n => `Without a win in ${n} straight`, 3);
+    if (!neutral) {                                                        // stop at the first game whose place is missing or that the two schools' logs disagree on
+      const k = G.findIndex(g => !g.site || S.siteBad.has(g)), V = (k < 0 ? G : G.slice(0, k)).filter(g => g.site === (home ? 'H' : 'A')), at = home ? 'at home' : 'on the road', plain = r => ({...r, all: r.all || !r.was});
+      const [a, b, c, d] = [W, U, L, NW].map(f => plain(run(V, f)));
+      if (!say(a, n => `Has won ${n} straight ${at}`, 2) && !say(c, n => `Has lost ${n} straight ${at}`, 2) && !say(b, n => `Unbeaten in ${n} straight ${at}`, 3)) say(d, n => `Without a win in ${n} straight ${at}`, 3);
+    }
+    say(run(G, g => g.ga != null && g.ga <= 2), n => `Has allowed two goals or fewer in ${n} straight`, 4);
+    say(run(G, g => g.gf != null && g.gf >= 3), n => `Has scored three goals or more in ${n} straight`, 4);
+    say(run(G, g => g.gf != null && g.gf <= 2), n => `Has been held to two goals or fewer in ${n} straight`, 4);
+    return out;
+  }
+  function team(D, p, id, day, home, neutral, opp) {
+    const name = SN(id), se = now(p), o = {id, name, in: member(id, p)}; if (!o.in) return o;
+    const T = teamSeason(D, p, id, se, day), C = chain(p, id, day), st = S.core.ALL.st.find(r => r.p === p && r.sid === id && r.season === se); Object.assign(o, {T, C, st});
+    o.overall = st.w != null ? rec(st.w, st.l, st.t) : T ? T.all.s : null; o.place = st.rk ? `${ordn(st.rk)} in ${LG.league}` : LG.league; o.notes = streaks(C, p, home, neutral);
+    const g = o.g = C.L.filter(x => x.season === se), prev = C.L.filter(x => ss(x.season) === ss(se) - 1); if (g.length >= 5 && prev.length >= g.length) o.was = `Was ${wlt(prev.slice(-g.length)).s} after ${g.length} games last season.`;
+    /* players on a run: only when every game this season has its box score */
+    if (T && D.PG) { const box = new Set(D.PG.lines.filter(l => l.g.p === p && l.g.sid === id && l.g.season === se && l.g.date < day && l.g.type !== 'exhibition').map(l => l.g)); o.boxAll = box.size === T.gs.length;
+      if (o.boxAll) { const pick = (T.streaks || []).filter(x => x.n >= (x.kind === 'point' ? 4 : 3)).slice(0, 2); o.hot = pick.map(x => `${x.nm} has a ${x.kind} in ${x.all ? `all ${x.n} games` : `${x.n} straight games`}.`); } }
+    /* head coach: seasons on file at this school */
+    const K = coachesOf(p, se, id); if (K.length) { o.coach = [...new Set(K.map(r => S.core.coachM.get(r.coach).name))].join(' and '); if (K.length === 1) { const R = S.core.ALL.co.filter(r => r.p === p && r.sid === id && r.coach === K[0].coach).map(coachSeason), t = coachTotals(R); o.coach += `, ${ordn(t.n)} ${LG.short} season there${t.miss ? '' : ` (${rec(t.w, t.l, t.t)})`}`; } }
+    /* league titles */
+    const last = (n, y) => n ? `${n}, ${n > 1 ? 'last in ' : 'in '}${y}` : 'None', F = S.core.ALL.fin.filter(f => f.p === p && f.cid === id), R = S.core.ALL.rcs.filter(r => r[0] === p && r[2] === id);
+    o.tour = last(F.length, Math.max(...F.map(f => +f.year || ss(f.season) + 1))); o.reg = last(R.length, Math.max(...R.map(r => ss(r[1]) + 1)));
+    /* this team's players against the opponent, over every box score on file */
+    if (D.PG) { const live = new Set(D.PG.lines.filter(l => l.g.p === p && l.g.sid === id && l.g.season === se).map(l => l.player)), by = new Map();
+      for (const l of D.PG.lines) if (l.g.p === p && l.g.sid === id && l.g.date < day && l.g.type !== 'exhibition' && !l.goalie && live.has(l.player) && okName(l.player) && norm(l.g.opp) === norm(SN(opp))) { const x = by.get(l.player) || {n: 0, g: 0, a: 0}; x.n++; x.g += l.G; x.a += l.A; by.set(l.player, x); }
+      o.vs = [...by].filter(x => x[1].g + x[1].a > 1).sort((x, y) => y[1].g + y[1].a - x[1].g - x[1].a || y[1].g - x[1].g).slice(0, 2).map(([n, x]) => `${n} ${x.g + x.a} points (${x.g}-${x.a}) in ${many(x.n, 'game')}`); }
+    /* the record book's own milestone watch: nearest first, games played last. Shutout lists aren't complete enough to rank. */
+    const M = (D.MS && D.MS.items || []).filter(x => x.p === p && x.sid === id && !(x.stat === 'shutouts' && x.kind !== 'round')), gp = x => /games played/.test(x.stat) ? 1 : 0, each = new Map(), KIND = {league: 0, school: 1, round: 2}; o.miles = [];
+    for (const x of M.filter(x => x.need > 0).sort((x, y) => gp(x) - gp(y) || x.need - y.need || KIND[x.kind] - KIND[y.kind])) { if (each.has(x.player)) continue; each.set(x.player, 1); o.miles.push(`${x.player}: ${x.text.replace(/'/g, '’')}.`); }
+    for (const x of M.filter(x => !x.need)) if (!each.has(x.player)) { each.set(x.player, 1); o.miles.push(`${x.player} holds the ${x.kind === 'league' ? LG.short : 'school'} career ${x.stat} record (${x.now}).`); }
+    return o;
+  }
+
+  /* ---- the series: a is the visitor, newest first ---- */
+  function series(D, p, a, b, day, neutral) {
+    /* a game that one school's log counts and the other calls an exhibition is left out whichever school is named first, and the sheet says so */
+    const off = new Set(D.G.filter(g => g.p === p && g.type === 'exhibition' && real(g.date) && (g.sid === a && g.oid === b || g.sid === b && g.oid === a)).map(g => g.date)), split = [...new Set(D.G.filter(g => g.p === p && g.type !== 'exhibition' && g.res && off.has(g.date) && (g.sid === a && g.oid === b || g.sid === b && g.oid === a)).map(g => g.date))];
+    const G = seriesOf(D.G, p, a, b).filter(g => (!real(g.date) || g.date < day) && !split.includes(g.date)), A = SN(a), B = SN(b), who = r => r === 'W' ? A : B; if (!G.length) return {G, split, html: '<p class="gd-lead">No meeting on file</p>'};
+    const c = wlt(G), N = [], N2 = [], lead = c.w === c.l ? `Even, ${c.s}` : `${c.w > c.l ? A : B} leads, ${rec(Math.max(c.w, c.l), Math.min(c.w, c.l), c.t)}`, same = Q => { let n = 0; while (n < Q.length && Q[n].res === Q[0].res) n++; return n; };
+    const n = same(G); if (n > 1) N.push(G[0].res === 'T' ? `The last ${n} meetings were ties.` : `${who(G[0].res)} has won the last ${n} meetings.`);
+    if (G.length > 10) { const k = wlt(G.slice(0, 10)); N.push(k.w === k.l ? `Even in the last 10 meetings, ${k.s}.` : `${k.w > k.l ? A : B} is ${rec(Math.max(k.w, k.l), Math.min(k.w, k.l), k.t)} in the last 10 meetings.`); }
+    const V = G.filter(g => g.site === 'A'); if (!neutral && V.length) { const i = V.findIndex(W); if (i < 0) N.push(`${A} has no win at ${B} on file, in ${many(V.length, 'visit')}.`); else if (i > 1) N.push(`${A} last won at ${B} ${real(V[i].date) ? 'on' : 'in'} ${when(V[i])}, ${i} visits ago.`); else if (!i && same(V) > 1) N.push(`${A} has won its last ${same(V)} games at ${B}.`); }
+    if (G.length >= 8) { const best = r => { let m = 0, c = 0, to; for (const g of [...G].reverse()) { c = g.res === r ? c + 1 : 0; if (c > m) { m = c; to = g; } } return m ? `${m}${m > 1 ? ` (through ${to.season})` : ''}` : 'none'; }; N2.push(`Longest winning streaks: ${A} ${best('W')}, ${B} ${best('L')}.`); }
+    const big = [['W', A], ['L', B]].map(([r, s]) => [s, G.filter(g => g.res === r && g.gf != null).sort((x, y) => Math.abs(y.gf - y.ga) - Math.abs(x.gf - x.ga) || Math.max(y.gf, y.ga) - Math.max(x.gf, x.ga))[0]]).filter(x => x[1]); if (big.length) N2.push(`Biggest wins: ${big.map(([s, g]) => `${s} ${Math.max(g.gf, g.ga)}-${Math.min(g.gf, g.ga)} (${when(g)})`).join(', ')}.`);
+    if (G.length > 23 && (G.length + 1) % 25 === 0) N.push(`The next meeting is No. ${G.length + 1} on file.`);
+    const row = (l, Q) => { if (!Q.length) return ''; const k = wlt(Q), s = f => Q.reduce((x, g) => x + (g[f] || 0), 0); return `<tr><td class="l">${esc(l)}</td><td>${k.w}</td><td>${k.l}</td><td>${k.t}</td><td class="n">${Q.some(g => g.gf == null) ? '–' : `${s('gf')}-${s('ga')}`}</td></tr>`; };
+    return {G, split, html: `<div class="gd-two"><div><p class="gd-lead">${esc(lead)}</p>${li(N)}<h4 style="margin-top:6px">Last ${G.length > 1 ? `${Math.min(5, G.length)} meetings` : 'meeting'}</h4><table><tbody>${G.slice(0, 5).map(g => `<tr><td class="l n">${esc(when(g))}</td><td class="l">${g.res === 'T' ? 'Tie' : esc(who(g.res))}</td><td class="n"><b>${g.gf == null ? 'no score' : `${Math.max(g.gf, g.ga)}-${Math.min(g.gf, g.ga)}`}</b>${esc(otS(g))}</td><td>${g.site === 'N' ? 'neutral ice' : g.site ? 'at ' + esc(g.site === 'H' ? A : B) : ''}</td></tr>`).join('')}</tbody></table></div>
+      <div><table class="gd-split"><thead><tr><th class="l">${many(G.length, 'meeting')}, wins by</th><th>${esc(A)}</th><th>${esc(B)}</th><th>Ties</th><th>Goals</th></tr></thead><tbody>${row(`At ${A}`, G.filter(g => g.site === 'H'))}${row(`At ${B}`, G.filter(g => g.site === 'A'))}${row('Neutral ice', G.filter(g => g.site === 'N'))}${row('Place not on file', G.filter(g => !g.site))}${row(`In ${LG.short} playoffs`, G.filter(g => g.type === 'ecac_postseason'))}${row('In NCAA tournaments', G.filter(g => g.type === 'ncaa'))}</tbody></table><div style="margin-top:7px">${li(N2)}</div></div></div>`};
+  }
+
+  /* ---- the sheet ---- */
+  const leaders = (o, n, solo) => { const K = o.T && o.T.top || [], G = (o.T && o.T.goalies || []).slice(0, 2);
+    return `<div>${solo ? '' : `<h4>${esc(o.name)}</h4>`}${K.length ? `<table><thead><tr><th class="l">Scoring</th><th>GP</th><th>G</th><th>A</th><th>Pts</th></tr></thead><tbody>${K.slice(0, n).map(({pl, r}) => `<tr><td class="l">${esc(pl.name)}${r.yr ? `, ${esc(r.yr)}` : ''}</td><td>${r.gp ?? '–'}</td><td>${r.g ?? '–'}</td><td>${r.a ?? '–'}</td><td><b>${r.pts}</b></td></tr>`).join('')}</tbody></table>` : '<p>No player statistics on file this season.</p>'}
+      ${solo ? '</div><div>' : ''}${G.length ? `<table${solo ? '' : ' style="margin-top:5px"'}><thead><tr><th class="l">Goaltending</th><th>Record</th><th>GAA</th><th>Save pct.</th></tr></thead><tbody>${G.map(({pl, r}) => `<tr><td class="l">${esc(pl.name)}${r.yr ? `, ${esc(r.yr)}` : ''}</td><td class="n">${r.w == null ? '–' : rec(r.w, r.l, r.t)}</td><td>${r.gaa == null ? '–' : two(r.gaa)}</td><td>${r.svp == null || !+r.svp ? '–' : save(r.svp)}</td></tr>`).join('')}</tbody></table>` : ''}
+      ${o.vs && o.vs.length ? `<p style="margin-top:4px">${tight(`Against ${o.other}: ${o.vs.join(', ')}.`)}</p>` : ''}</div>`; };
+  const recent = o => `<div><h4>${esc(possess(o.name))} last five</h4>${o.g.length ? `<table><tbody>${o.g.slice(0, 5).map(g => `<tr><td class="l n" style="width:56px">${esc(apMD(g.date))}</td><td class="l">${g.site === 'A' ? 'at ' : g.site === 'N' ? 'vs. ' : ''}${esc(g.opp)}</td><td class="n"><b>${g.res}</b> ${g.gf}-${g.ga}${esc(otS(g))}</td></tr>`).join('')}</tbody></table>` : `<p>${o.T ? 'The game log doesn’t match the standings, so recent games and streaks are left out.' : 'No games on file this season.'}</p>`}</div>`;
+  const VAL = [['Home', o => o.T && o.g.length && o.T.home.s], ['Road', o => o.T && o.g.length && o.T.road.s], ['Neutral ice', o => o.T && o.g.length && o.T.neut.n ? o.T.neut.s : null], ['Last 10', o => o.g.length && wlt(o.g.slice(0, 10)).s], ['One-goal games', o => o.g.length && o.T.one.s],
+    ['Goals for a game', o => o.T && two(o.T.gf / o.T.gs.length)], ['Goals against a game', o => o.T && two(o.T.ga / o.T.gs.length)], ['Shots, for-against', o => o.T && o.T.box && o.T.box.nsh && `${(o.T.box.sf / o.T.box.nsh).toFixed(1)}-${(o.T.box.sa / o.T.box.nsh).toFixed(1)}`],
+    ['Power play', o => o.T && o.T.box && o.T.box.ppo && `${(100 * o.T.box.ppg / o.T.box.ppo).toFixed(1)}%`], ['Penalty kill', o => o.T && o.T.box && o.T.box.oppo && `${(100 - 100 * o.T.box.oppg / o.T.box.oppo).toFixed(1)}%`], ['Scoring first', o => o.T && o.T.box && o.T.box.first.n && o.T.box.first.s], ['Tournament titles', o => o.tour], ['Regular-season titles', o => o.reg]];
+  async function sheet(D, p, a, b, g) {
+    const day = g ? g.date : today(), neutral = g ? g.neutral : false, A = team(D, p, a, day, false, neutral, b), B = team(D, p, b, day, true, neutral, a), sr = series(D, p, a, b, day, neutral), both = A.in && B.in, one = A.in ? A : B, out = A.in ? B : A; A.other = B.name; B.other = A.name;
+    const cols = both ? [A, B] : [one], v = x => x ? esc(x) : '–', cmp = [[`${LG.short} record`, o => o.st.cw == null ? null : rec(o.st.cw, o.st.cl, o.st.ct) + (o.st.pts == null ? '' : `, ${+o.st.pts} pts`)], ...VAL].map(([l, f]) => [l, ...cols.map(f)]).filter(r => r.slice(1).some(Boolean));
+    const ul = (o, Q, no) => `<div><h4>${esc(o.name)}</h4>${Q.length ? li(Q) : `<p>${no}</p>`}</div>`, pair = f => both ? `<div class="gd-two">${f(A)}${f(B)}</div>` : `<div class="gd-two">${f(one)}</div>`;
+    const notes = o => { const t = [...o.notes.slice(0, o.hot && o.hot.length ? 3 : 4), ...(o.hot || [])]; return (t.length < 4 && o.was ? [...t, o.was] : t).slice(0, 5); }, none = o => o.C.ok ? 'No streak of note.' : 'Team streaks are left out because the game log doesn’t match the standings.';
+    const sub = o => o.in ? esc([o.overall, o.place].filter(Boolean).join(', ')) + (o.coach ? `<br>Coach: ${tight(o.coach)}` : '') : `Not an ${esc(LG.league)} member`, first = sr.G.length && sr.G[sr.G.length - 1].season, und = sr.G.filter(x => !real(x.date)).length;
+    const asOf = D.G.reduce((m, x) => x.p === p && (x.sid === a || x.sid === b) && x.res && real(x.date) && x.date < day && x.date > m ? x.date : m, ''), box = D.PG && (D.PG.since || {})[p], part = cols.filter(o => o.T && o.T.box && o.T.box.n < o.T.gs.length);
+    const foot = [sr.G.length ? `Series: every meeting in ${both ? 'either school’s game log' : `${possess(one.name)} game log`} on file, the first in ${first}. Earlier meetings may be missing.` : '', sr.split.length ? `Left out: ${sr.split.map(apD).join(', ')}, which one school’s log calls an exhibition and the other counts.` : '', und ? `${many(und, 'meeting has', 'meetings have')} no exact date, so series streaks may be off.` : '', both ? '' : `The archive keeps full records for ${LG.league} schools only, so there are no season notes for ${out.name}.`,
+      part.length ? `Shots, power play and scoring first come from box scores: ${part.map(o => `${o.name} ${o.T.box.n} of ${o.T.gs.length} games`).join(', ')}.` : '', cols.some(o => o.vs && o.vs.length) && box ? `Players against the opponent: box scores since ${box}.` : '', cols.some(o => o.miles.length) ? `Career totals and lists count ${LG.short} seasons on file.` : '', 'Shootouts count as ties and exhibitions don’t count.', asOf ? `Games through ${apD(asOf)}.` : '', `${LG.league} Record Book.`].filter(Boolean).join(' ');
+    return `<div class="gd-top"><span>${LG.league} ${PN[p].toLowerCase()} game-day notes</span><span>${g ? esc([`${apDow(g.date)}, ${apD(g.date)}`, g.time, g.tv && `TV: ${g.tv}`, g.conf ? `${LG.short} game` : 'Nonconference'].filter(Boolean).join(' | ')) : 'No coming game between them on file'}</span></div>
+      <div class="gd-match"><div class="gd-team">${logo(a)}<div><h2>${esc(A.name)}</h2><p>${sub(A)}</p></div></div><div class="gd-at">${neutral || !g ? 'vs.' : 'at'}</div><div class="gd-team">${logo(b)}<div><h2>${esc(B.name)}</h2><p>${sub(B)}</p></div></div></div>
+      <div class="gd-sec"><h3>The series</h3>${sr.html}</div>
+      ${both ? '' : `<div class="gd-sec"><h3>${esc(one.name)}: streaks, notes and milestone watch</h3><div class="gd-two"><div>${notes(one).length ? li(notes(one)) : `<p>${none(one)}</p>`}</div><div>${one.miles.length ? li(one.miles.slice(0, 4)) : '<p>No milestone close.</p>'}</div></div></div>`}
+      ${both ? `<div class="gd-sec"><h3>Streaks and notes</h3>${pair(o => ul(o, notes(o), none(o)))}</div>` : ''}
+      ${both && cols.some(o => o.miles.length) ? `<div class="gd-sec"><h3>Milestone watch</h3>${pair(o => ul(o, o.miles.slice(0, 3), 'None close.'))}</div>` : ''}
+      <div class="gd-sec"><h3>${now(p)} season</h3><div class="gd-two"><div><table class="gd-cmp${both ? '' : ' gd-solo'}"><thead><tr>${both ? `<th class="l">${esc(A.name)}</th><th></th><th>${esc(B.name)}</th>` : `<th class="l">${esc(one.name)}</th><th></th>`}</tr></thead><tbody>${cmp.map(r => both ? `<tr><td class="l">${v(r[1])}</td><td class="c">${esc(r[0])}</td><td>${v(r[2])}</td></tr>` : `<tr><td class="l">${esc(r[0])}</td><td>${v(r[1])}</td></tr>`).join('')}</tbody></table></div><div>${cols.map(recent).join('')}</div></div></div>
+      <div class="gd-sec"><h3>${both ? 'Leaders' : `${esc(one.name)} leaders`}</h3>${pair(o => leaders(o, both ? 4 : 5, !both))}</div>
+      <div class="gd-foot">${esc(foot)}</div>`;
+  }
+
+  /* print: a sheet with unusually long notes is made a little smaller, so it always stays on one page */
+  const paper = html => { const off = document.createElement('div'); off.className = 'gd gd-off'; off.innerHTML = `<div class="gd-sheet gd-paper">${html}</div>`; document.body.append(off); return off; };
+  function fit(html) { const off = paper(html), h = off.firstChild.offsetHeight - 78; off.remove(); return Math.min(1, 976 / h); }
+  /* a PDF: the sheet is drawn on a canvas just as it stands, then put on one Letter page */
+  async function draw(html) {
+    const off = paper(html);
+    try {
+      const el = off.firstChild, k = 3, blobs = []; await Promise.all([...el.querySelectorAll('img')].map(async i => { try { const u = URL.createObjectURL(await (await fetch(i.getAttribute('src'))).blob()); blobs.push(u); i.src = u; await i.decode(); } catch { i.remove(); } })); if (document.fonts) await document.fonts.ready;
+      const R = el.getBoundingClientRect(), z = Math.min(1, 1056 / R.height), cv = document.createElement('canvas'); cv.width = 816 * k; cv.height = 1056 * k; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.scale(k * z, k * z); x.translate((816 / z - R.width) / 2 - R.left, -R.top);
+      for (const n of el.querySelectorAll('*')) { const s = getComputedStyle(n), r = n.getBoundingClientRect(); if (!r.width) continue; if (!/, 0\)$|transparent/.test(s.backgroundColor)) { x.fillStyle = s.backgroundColor; x.fillRect(r.left, r.top, r.width, r.height); } for (const [w, c, y] of [[s.borderBottomWidth, s.borderBottomColor, 1], [s.borderTopWidth, s.borderTopColor, 0]]) if (parseFloat(w)) { x.fillStyle = c; x.fillRect(r.left, y ? r.bottom - parseFloat(w) : r.top, r.width, parseFloat(w)); } if (n.tagName === 'LI') { x.fillStyle = '#d31145'; x.fillRect(r.left, r.top + 5, 5, 5); } if (n.tagName === 'IMG') { const q = Math.min(r.width / n.naturalWidth, r.height / n.naturalHeight), w = n.naturalWidth * q, h = n.naturalHeight * q; x.drawImage(n, r.left + (r.width - w) / 2, r.top + (r.height - h) / 2, w, h); } }
+      const T = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); x.textBaseline = 'alphabetic';
+      for (let n; n = T.nextNode();) { if (!n.data.trim()) continue; const s = getComputedStyle(n.parentNode); x.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; x.fillStyle = s.color; const g = document.createRange(), m = x.measureText('Hg'); for (const w of n.data.matchAll(/[^\s-]+-?|-/g)) { g.setStart(n, w.index); g.setEnd(n, w.index + w[0].length); const r = g.getClientRects()[0]; if (r) x.fillText(w[0], r.left, r.top + (r.height - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 + m.fontBoundingBoxAscent); } }
+      blobs.forEach(u => URL.revokeObjectURL(u)); return cv;
+    } finally { off.remove(); }
+  }
+  async function pdf(html) {
+    const cv = await draw(html), jpg = new Uint8Array(await (await new Promise(f => cv.toBlob(f, 'image/jpeg', .93))).arrayBuffer()), enc = new TextEncoder(), P = [], at = []; let n = 0; const put = d => { const b = typeof d === 'string' ? enc.encode(d) : d; P.push(b); n += b.length; }, obj = (i, ...d) => { at[i] = n; put(`${i} 0 obj\n`); d.forEach(put); put('\nendobj\n'); }, page = 'q 612 0 0 792 0 0 cm /I Do Q';
+    put('%PDF-1.4\n'); obj(1, '<</Type/Catalog/Pages 2 0 R>>'); obj(2, '<</Type/Pages/Kids[3 0 R]/Count 1>>'); obj(3, '<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</XObject<</I 4 0 R>>>>/Contents 5 0 R>>'); obj(4, `<</Type/XObject/Subtype/Image/Width ${cv.width}/Height ${cv.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>\nstream\n`, jpg, '\nendstream'); obj(5, `<</Length ${page.length}>>\nstream\n${page}\nendstream`);
+    const x = n; put(`xref\n0 6\n0000000000 65535 f \n${[1, 2, 3, 4, 5].map(i => String(at[i]).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n${x}\n%${'%'}EOF`); return new Blob(P, {type: 'application/pdf'});
+  }
+  /* inside claude.ai through the downloads capability, anywhere else as an ordinary download */
+  async function store_(name, blob) {
+    let d = null; try { d = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch { d = null; }
+    if (d) return d.save({filename: name, data: blob}); if (window.top !== window) throw new Error('Saving isn’t available here');
+    const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 6e4);
+  }
+
+  const address = (p, a, b, day) => `gameday-${hs(p)}-${slug(a)}.${slug(b)}${day ? '-' + day : ''}`;
+  /* the link on the Game notes page: there the first school is the home team unless the page says otherwise */
+  const link = (p, a, b, day, site) => { const [v, h] = site === 'A' ? [a, b] : [b, a]; return member(a, p) || member(b, p) ? `<a class="btn" href="#${address(p, v, h, day)}">One-page sheet</a>` : ''; };
+  async function view(rest) {
+    const p = S.p, D = await notesData(), UP = coming(D, p), C = S.core, m = (rest || '').match(/^([a-z0-9-]+)\.([a-z0-9-]+?)(?:-(\d{4}-\d\d-\d\d))?$/) || []; let a = (C.bySlug.get(m[1]) || {}).id, b = (C.bySlug.get(m[2]) || {}).id;
+    const inn = [...C.sch.values()].filter(s => member(s.id, p)), other = [...new Set(UP.flatMap(g => [g.hid, g.aid]))].map(sch).filter(s => !member(s.id, p)), abc = (x, y) => x.name.localeCompare(y.name); inn.sort(abc); other.sort(abc);
+    const opt = (s, x) => `<option value="${s.id}"${s.id === x ? ' selected' : ''}>${esc(s.name)}</option>`, extra = [a, b].filter(i => i && !inn.concat(other).some(s => s.id === i)).map(sch), pick = (i, l, x) => `<select id="${i}" aria-label="${l}"><option value="">${l}</option><optgroup label="${esc(LG.league)}">${inn.map(s => opt(s, x)).join('')}</optgroup><optgroup label="Other coming opponents">${other.concat(extra).map(s => opt(s, x)).join('')}</optgroup></select>`;
+    const wire = () => ['gda', 'gdb'].forEach(i => { $('#' + i).onchange = () => { const x = +$('#gda').value, y = +$('#gdb').value; if (x && y && x !== y) location.hash = address(p, x, y); }; });
+    const head = `<div class="eyebrow">${PN[p]} · Staff and SIDs</div><h1>One-page game-day sheet</h1>`;
+    if (!a || !b || a === b || !(member(a, p) || member(b, p))) {
+      const days = [...new Set(UP.map(g => g.date))].slice(0, 8);
+      return `<div class="stack gd"><div>${head}<p class="lede">The series, streaks, milestones, season and leaders for one game, on a single page to print. Pick a coming game, or any two schools.</p></div><div class="ctrls">${pick('gda', 'Visiting school')}${pick('gdb', 'Home school')}</div>
+        ${days.map(d => `<div><h2>${apDow(d)}, ${apMD(d)}</h2><div class="gd-list">${UP.filter(g => g.date === d).map(g => `<a class="gd-game" href="#${address(p, g.aid, g.hid, g.date)}">${logo(g.aid)}<span>${esc(SN(g.aid))}</span>${logo(g.hid)}<span>${g.neutral ? 'vs.' : 'at'} ${esc(SN(g.hid))}</span><small>${esc([g.time, g.conf ? `${LG.short} game` : 'Nonconference', g.tv].filter(Boolean).join(', '))}</small></a>`).join('')}</div></div>`).join('') || '<p>No coming games on file. Pick any two schools above.</p>'}</div>` + deferred(async () => wire());
+    }
+    const N = UP.filter(g => [g.hid, g.aid].includes(a) && [g.hid, g.aid].includes(b)), g = N.find(x => x.date === m[3]) || N.find(x => x.aid === a) || N[0]; if (g) { a = g.aid; b = g.hid; }
+    const html = await sheet(D, p, a, b, g), framed = window.top !== window, file = location.protocol === 'file:';
+    return `<div class="stack gd"><div class="gd-tools">${head}</div><div class="ctrls gd-tools">${pick('gda', 'Visiting school', a)}${pick('gdb', 'Home school', b)}${framed ? '' : '<button class="btn" id="gdp">Print</button>'}${file ? '' : '<button class="btn" id="gdf">Save as PDF</button>'}<a class="btn" href="#gameday-${hs(p)}">Other games</a><a class="btn" href="#notes-${hs(p)}" id="gdn">Full game notes</a><span class="muted" id="gdm" role="status"></span></div><div class="gd-sheet">${html}</div><style>@page{size:letter portrait;margin:.38in}</style></div>` + deferred(async () => {
+      wire(); $('#gdn').onclick = () => { S.notes = {...S.notes, a: b, b: a, day: g ? g.date : today(), site: g && g.neutral ? 'N' : 'H'}; }; if ($('#gdp')) $('#gdp').onclick = () => window.print();
+      const say = t => { if ($('#gdm')) $('#gdm').textContent = t; }, f = $('#gdf'); if (f) f.onclick = async () => { f.disabled = true; say('Making the PDF…'); try { await store_(`${slug(a)}-${slug(b)}-${p === 'M' ? 'men' : 'women'}${g ? '-' + g.date : ''}.pdf`, await pdf(html)); say('PDF ready'); } catch (e) { say(e && e.code === 'declined' ? 'Download canceled' : 'The PDF was not saved. Try again.'); } f.disabled = false; };
+      if (document.fonts) await document.fonts.ready; const s = $('.gd-sheet'); if (s) s.style.setProperty('--fit', fit(html).toFixed(4));
+    });
+  }
+  /* if another sheet was picked while this one was still loading, give the page the newer one */
+  async function latest(rest) { for (;;) { const at = location.hash, html = await view(rest), m = decodeURIComponent(location.hash.slice(1)).match(/^gameday-[mw](?:-(.+))?$/); if (location.hash === at || !m) return html; rest = m[1]; } }
+  return {view: latest, link, coming, pdf, fit};
+})();
+</script>
+<!-- one-page game-day sheet: end -->
 <script>
 /* ================================================================ state & data */
 const S={p:'M',core:null,pl:null,gm:null,admin:false,rb:{},audit:null};
@@ -921,7 +1136,7 @@ function navGroups(){
     {label:'Teams',items:[['schools','Schools'],...(has('coaches')?[['coaches','Coaches']]:[]),['h2h','Head-to-Head'],['streaks','Streaks']]},
     {label:'Players',items:[['players','Players'],['records','Records'],['last','The Last Time'],...(CFG.kiosk?[['trivia','Trivia']]:[])]}];
   if(!CFG.kiosk)G.push({label:'Alumni',items:[S.p==='W'?['pwhl','PWHL']:['nhl','NHL'],['intl','Olympics &amp; Worlds']]});
-  if(!PUB&&!CFG.kiosk)G.push({label:'Tools',tools:1,items:[['notes','Game notes'],['ask','Ask'],['data','Data desk']]});
+  if(!PUB&&!CFG.kiosk)G.push({label:'Tools',tools:1,items:[['notes','Game notes'],['gameday','One-page sheet'],['ask','Ask'],['data','Data desk']]});
   return G}
 function _covlink(){const cl=$('#covlink');if(cl)cl.href='#coverage-'+S.p.toLowerCase()}
 function setEra(k){S.lgEra[S.p]=k||'';store('ecac-era-'+S.p,k||'');ROUTE_KEEP_SCROLL=true;route()}
@@ -965,6 +1180,7 @@ async function route(){
     else if(v==='coverage')html=await vCoverage();
     else if(v==='h2h')html=await vH2H();
     else if(v==='notes'&&!PUB)html=await vNotes();
+    else if(v==='gameday'&&!PUB)html=await GameSheet.view(m&&m[3]);
     else if(v==='data'&&!PUB)html=await vData();
     else if(v==='streaks')html=await vStreaks();
     else if(v==='last')html=await vLast();
@@ -2474,7 +2690,7 @@ async function vNotes(){
   const gname=g=>`${apD(g.date)}: ${g.away} ${g.neutral?'vs.':'at'} ${g.home}${g.time?` (${g.time})`:''}`;
   return `<div class="stack"><div><div class="eyebrow">${PN[p]} · Staff and SIDs</div><h1>Game notes</h1><p class="lede">Pick a game (or any two teams and a date). Copy the notes, or download a formatted PDF. The weekend packet makes one PDF with notes for every game in a date range.</p></div>
    <div class="ctrls"><select id="nup" aria-label="Upcoming game"><option value="">Upcoming games…</option>${up.filter(g=>g.hid&&g.aid).map((g,i)=>`<option value="${g.date}|${g.hid}|${g.aid}|${g.neutral?'N':'H'}">${esc(gname(g))}</option>`).join('')}</select></div>
-   <div class="ctrls">${sel('na',a)}<span class="muted">vs.</span>${sel('nb',b)}<button class="btn" id="nswap">Swap</button><input type="date" id="nday" value="${day}" aria-label="Game date"><button class="btn" id="ncopy">Copy notes</button><button class="btn" id="npdf">Download PDF</button><span class="muted" id="ncopied"></span></div>
+   <div class="ctrls">${sel('na',a)}<span class="muted">vs.</span>${sel('nb',b)}<button class="btn" id="nswap">Swap</button><input type="date" id="nday" value="${day}" aria-label="Game date"><button class="btn" id="ncopy">Copy notes</button><button class="btn" id="npdf">Download PDF</button>${window.GameSheet?GameSheet.link(p,a,b,day,site):''}<span class="muted" id="ncopied"></span></div>
    ${notesHTML(M)}
    <div class="panel"><h2>Weekend packet</h2><p class="muted">One PDF with notes for every ${PN[p].toLowerCase()} game involving an ECAC team in the date range, from the schools' College Hockey Inc. schedules (updated each Monday).</p>
     <div class="ctrls"><label>From <input type="date" id="wf" value="${wf}"></label><label>to <input type="date" id="wt" value="${wt}"></label><label><input type="checkbox" id="wconf" ${N.wconf?'checked':''}> ECAC games only</label><button class="btn" id="wpdf" ${wk.length?'':'disabled'}>Download packet (${wk.length} game${wk.length===1?'':'s'})</button><span class="muted" id="wmsg"></span></div>
